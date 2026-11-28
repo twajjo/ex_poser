@@ -11,6 +11,12 @@
 | Camera (an actor with no figure) | `%ExPoser.Camera{actor: %ExPoser.Actor{}}` | Its settings (focal length, position, …) are all dials. PoserPython has no method that creates a camera. |
 | The scene's current camera | `ExPoser.Scene.current_camera/1`, `ExPoser.Scene.set_current_camera/2` | |
 | A light rig or the cameras at one frame | `%ExPoser.Light.Snapshot{}`, `%ExPoser.Camera.Snapshot{}` | Plain data with no handles. Keyframes aren't captured. See [Lights and cameras](lights-and-cameras.md). |
+| Material (owned by a figure or an actor) | `%ExPoser.Material{owner, name}` | The display name is the key. A material has no internal name. |
+| Material layer | `%ExPoser.MaterialLayer{material, name}` | The name is the key. Poser names a new layer `Layer_<n>`. |
+| Shader tree (a material's, a layer's, the atmosphere's, the background's) | `%ExPoser.ShaderTree{owner}` | Building one sends nothing. `owner` is a material, a layer, `:atmosphere` or `:background`. |
+| Shader node | `%ExPoser.ShaderNode{tree, internal, name}` | The internal name is the key. |
+| Node input and node output | `%ExPoser.ShaderInput{node, internal, name}`, `%ExPoser.ShaderOutput{node, internal, name}` | The internal name is the key. |
+| A shader tree's nodes, inputs, links and roots | `%ExPoser.ShaderTree.Snapshot{tree, nodes, roots}` | Plain data with no handles. See [Materials](materials.md). |
 | Dial, or "parm" in PoserPython | `%ExPoser.Parameter{actor, internal, name}` | The internal name (`InternalParameter`) is the key, e.g. `"yrot"` for the dial labelled "yRotate". |
 | Internal name | A step in the struct's path | `ExPoser.Ref.path/1` shows it: `[figure: "Figure 1", actor: "BODY:1", parm: "yrot"]`. |
 | Frame number | An integer from 0, as in PoserPython | GUI frame 1 is `frame: 0`. The docs give both numbers wherever a frame appears. |
