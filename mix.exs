@@ -36,6 +36,7 @@ defmodule ExPoser.MixProject do
         "guides/frames-and-keyframes.md",
         "guides/batching.md",
         "guides/lights-and-cameras.md",
+        "guides/materials.md",
         "guides/errors.md",
         "guides/generated-api.md",
         "guides/idiomatic-api.cheatmd",
@@ -50,6 +51,7 @@ defmodule ExPoser.MixProject do
           "guides/frames-and-keyframes.md",
           "guides/batching.md",
           "guides/lights-and-cameras.md",
+          "guides/materials.md",
           "guides/errors.md",
           "guides/generated-api.md"
         ],
