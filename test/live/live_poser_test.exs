@@ -8,7 +8,7 @@ defmodule ExPoser.LivePoserTest do
   import PoserTest.ClientCase
 
   alias ExPoser.{Actor, Api.MaterialType, Api.SceneType, Batch, Camera, Client, Error, Figure}
-  alias ExPoser.{Handle, Light, Material, MaterialLayer, Parameter, Scene, ShaderInput}
+  alias ExPoser.{Handle, Light, Material, MaterialLayer, Parameter, Render, Scene, ShaderInput}
   alias ExPoser.{ShaderNode, ShaderTree}
 
   @moduletag :poser
@@ -454,6 +454,63 @@ defmodule ExPoser.LivePoserTest do
     end
   end
 
+  describe "render settings" do
+    test "output size and renderer are set, read back and restored", %{c: c} do
+      orig = Render.get!([:output_res, :engine], server: c)
+      res = if orig.output_res == {640, 480}, do: {800, 600}, else: {640, 480}
+      engine = if orig.engine == :firefly, do: :superfly, else: :firefly
+
+      restoring_render(c, orig, fn ->
+        :ok = Render.set!(%{output_res: res, engine: engine}, server: c)
+
+        assert Render.get!([:output_res, :engine], server: c) == %{
+                 output_res: res,
+                 engine: engine
+               }
+      end)
+
+      assert Render.get!([:output_res, :engine], server: c) == orig
+      assert_no_handles(c)
+    end
+
+    test "probes: None getters and resolution units, observed", %{c: c} do
+      settings = Render.settings!(server: c)
+      nones = [:cast_shadows, :ignore_shader_trees, :ground_shadows]
+      IO.puts("probe 1: #{inspect(Render.get!(nones, server: c))}")
+      IO.puts("probe 1: left out of settings: #{inspect(nones -- Map.keys(settings))}")
+
+      restoring_render(c, Map.take(settings, [:resolution]), fn ->
+        for unit <- [:inches, :cm] do
+          :ok = Render.set!(:resolution, {72, unit}, server: c)
+
+          IO.puts(
+            "probe 2: {72, #{inspect(unit)}} reads back #{Render.get!(:resolution, server: c)}"
+          )
+        end
+      end)
+
+      assert_no_handles(c)
+    end
+
+    # Poser's SetBackgroundMovie("") fails with a SystemError (findings,
+    # run 1), so the movie path is left out of the round trip.
+    test "settings set back unchanged", %{c: c} do
+      orig = Render.settings!(server: c)
+      IO.puts("render settings: #{inspect(orig)}")
+      orig = Map.delete(orig, :background_movie)
+
+      restoring_render(c, orig, fn ->
+        :ok = Render.set!(orig, server: c)
+        now = Render.settings!(server: c)
+        drift = for {k, v} <- orig, now[k] != v, do: {k, v, now[k]}
+        IO.puts("drift after set back (key, before, after): #{inspect(drift)}")
+        assert drift == []
+      end)
+
+      assert_no_handles(c)
+    end
+  end
+
   defp assert_no_handles(c), do: assert({:ok, %{"handles" => 0}} = Client.stats(server: c))
 
   # The first input of the root node, other than Diffuse_Color, that is
@@ -600,6 +657,14 @@ defmodule ExPoser.LivePoserTest do
       step.(:check_keys, fn -> check.(:keys, Parameter.keyframes(parm, o), {:ok, keys0}) end) ++
       step.(:check_value, fn -> near.(:value, Parameter.value_at(parm, 5, o), orig5) end) ++
       step.(:check_frame, fn -> check.(:frame, Scene.frame(o), {:ok, frame0}) end)
+  end
+
+  # Runs `fun` and then sets the render settings back to `orig`, here rather
+  # than in on_exit for the same reason as `restoring_rig/2`.
+  defp restoring_render(c, orig, fun) do
+    fun.()
+  after
+    Render.set!(orig, server: c)
   end
 
   # Runs `fun` and then puts the scene's lights and current camera back.
