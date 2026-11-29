@@ -637,6 +637,8 @@ defmodule ExPoser.Api.ParmType do
   @doc ~S"""
   Python: `ParmType.SetName`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetName(<StringType> name)`.
+
   ```text
   Set the (external) name for the scene object.  
   <NoneType> SetName(<StringType>)
@@ -717,6 +719,8 @@ defmodule ExPoser.Api.ParmType do
 
   @doc ~S"""
   Python: `ParmType.SetValue`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetValue(<FloatType> value, {<IntType> doUpdate})`.
 
   ```text
   Set the parameter to a specific value.

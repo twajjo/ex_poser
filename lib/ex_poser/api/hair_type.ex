@@ -465,6 +465,8 @@ defmodule ExPoser.Api.HairType do
   @doc ~S"""
   Python: `HairType.SetName`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetName(<StringType> name)`.
+
   ```text
   Set the name of this Hair.
   <NoneType> SetName(<StringType>)
@@ -530,6 +532,8 @@ defmodule ExPoser.Api.HairType do
 
   @doc ~S"""
   Python: `HairType.SetPullDown`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetPullDown(<FloatType> value)`.
 
   ```text
   Set the pull down parameter.

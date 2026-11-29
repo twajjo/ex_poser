@@ -243,6 +243,8 @@ defmodule ExPoser.Api.GeomType do
   @doc ~S"""
   Python: `GeomType.ReducePolys`
 
+  Note: signature from priv/poser_api_overrides.json, `<GeomType> ReducePolys(<IntType> numPolygon)`.
+
   ```text
   Returns a copy of the mesh with a reduced polygon count.
   <GeomType> ReducePolys(<IntType> numPolygon> )

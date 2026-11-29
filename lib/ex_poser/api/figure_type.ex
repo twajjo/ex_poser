@@ -162,6 +162,8 @@ defmodule ExPoser.Api.FigureType do
   @doc ~S"""
   Python: `FigureType.CopyJointParmsFrom`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> CopyJointParmsFrom(<FigureType> figure, {<IntType> searchAllWeightMaps})`.
+
   ```text
   Copy the joint zones from a different figure to this figure.
   <NoneType> CopyJointParmsFrom(<FigureType> figure),{<IntType> searchAllWeightMaps}
@@ -182,6 +184,8 @@ defmodule ExPoser.Api.FigureType do
 
   @doc ~S"""
   Python: `FigureType.CopyMorphsFromFigure`
+
+  Note: signature from priv/poser_api_overrides.json, `<TupleType> CopyMorphsFromFigure(<FigureType> sourceFigure, <TupleType> morphTargetsTuple, {<BoolType> iUseSetupRefGeom = false, <IntType> iMirrorOption = poser.kMirrorTypeNone, <BoolType> iSkipExisting = false, <BoolType> iOnlyExisting = false})`.
 
   ```text
   Copy the specified morph targets from the supplied figure to the current figure.
@@ -931,6 +935,8 @@ defmodule ExPoser.Api.FigureType do
   @doc ~S"""
   Python: `FigureType.SetName`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetName(<StringType> name)`.
+
   ```text
   Set the (external) name for the scene object.  
   <NoneType> SetName(<StringType>)
@@ -943,6 +949,8 @@ defmodule ExPoser.Api.FigureType do
 
   @doc ~S"""
   Python: `FigureType.SetNumbSubdivLevels`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetNumbSubdivLevels(<IntType> levels)`.
 
   ```text
   Set the number of subdivision levels for this figure.
@@ -957,6 +965,8 @@ defmodule ExPoser.Api.FigureType do
 
   @doc ~S"""
   Python: `FigureType.SetNumbSubdivRenderLevels`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetNumbSubdivRenderLevels(<IntType> levels)`.
 
   ```text
   Set the number of subdivision levels for this figure.

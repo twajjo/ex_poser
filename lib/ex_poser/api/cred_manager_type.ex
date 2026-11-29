@@ -55,6 +55,8 @@ defmodule ExPoser.Api.CredManagerType do
   @doc ~S"""
   Python: `CredManagerType.GetPassword`
 
+  Note: signature from priv/poser_api_overrides.json, `<StringType> GetPassword(<StringType> service, <StringType> user)`.
+
   ```text
   Get the password for the specified service and user.
   <NoneType> GetPassword(<StringType> service},<StringType> user)
@@ -81,6 +83,8 @@ defmodule ExPoser.Api.CredManagerType do
 
   @doc ~S"""
   Python: `CredManagerType.SavePassword`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SavePassword(<StringType> service, <StringType> user, <StringType> password)`.
 
   ```text
   Save the username and password for the specified service.

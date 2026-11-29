@@ -1885,6 +1885,8 @@ defmodule ExPoser.Api.SceneType do
   @doc ~S"""
   Python: `SceneType.SetGeometricOutline`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetGeometricOutline(<BoolType> enabled)`.
+
   ```text
   Set geometric outline on or off.
   <NoneType> SetGeometricOutline(<BoolType> enabled>)
@@ -1898,6 +1900,8 @@ defmodule ExPoser.Api.SceneType do
 
   @doc ~S"""
   Python: `SceneType.SetGeometricOutlineWelding`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetGeometricOutlineWelding(<BoolType> enabled)`.
 
   ```text
   Set geometric outline welding on or off.
@@ -2135,6 +2139,8 @@ defmodule ExPoser.Api.SceneType do
 
   @doc ~S"""
   Python: `SceneType.SetResolution`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetResolution(<FloatType> scale, {<IntType> unit = 0})`.
 
   ```text
   Set the resolution value. Optionally provide an argument for the units (0 for inches, 1 for cm).

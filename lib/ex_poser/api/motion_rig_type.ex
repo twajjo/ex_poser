@@ -78,6 +78,8 @@ defmodule ExPoser.Api.MotionRigType do
   @doc ~S"""
   Python: `MotionRigType.SetSwapXZ`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetSwapXZ(<IntType> swap)`.
+
   ```text
   Set if the x and z axis are swapped.
   <NoneType> SetSwapXZ(<IntType>)

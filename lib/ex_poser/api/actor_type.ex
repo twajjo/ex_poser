@@ -471,6 +471,8 @@ defmodule ExPoser.Api.ActorType do
   @doc ~S"""
   Python: `ActorType.GetLightIntensity`
 
+  Note: signature from priv/poser_api_overrides.json, `<FloatType> GetLightIntensity()`.
+
   ```text
   Gets the light intensity as a percent from 0.0 to 1.0
   ```
@@ -1504,6 +1506,8 @@ defmodule ExPoser.Api.ActorType do
   @doc ~S"""
   Python: `ActorType.SetGimbal`
 
+  Note: signature from priv/poser_api_overrides.json, `<IntType> SetGimbal(<LongType> g1, <LongType> g2, <LongType> g3, <BoolType> makeJoint, <BoolType> useCurve)`.
+
   ```text
   Set a gimbal for this actor.
    <GimbalErrorType> SetGimbal(<LongType> g1, <LongType> g2, <LongType> g3, <BoolType> makeJoint, <BoolType> useCurve). <GimbalErrorType> can be: kGimbalChangeOk, kGimbalChangedTwist, kGimbalNoChange, or kGimbalMissingRots
@@ -1575,6 +1579,8 @@ defmodule ExPoser.Api.ActorType do
 
   @doc ~S"""
   Python: `ActorType.SetLightIntensity`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetLightIntensity(<FloatType> intensity)`.
 
   ```text
   Set the intensity of the light to a specified value. 0.0 to 1.0 = 0 to 100%
@@ -1662,6 +1668,8 @@ defmodule ExPoser.Api.ActorType do
   @doc ~S"""
   Python: `ActorType.SetMagnetUsesWeightMap`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetMagnetUsesWeightMap(<IntType> useWeightMap)`.
+
   ```text
   Turn on or off use of weightmap on Magnet zone.
   <NoneType> SetMagnetUsesWeightMap(<IntType> 0 or 1)
@@ -1676,6 +1684,8 @@ defmodule ExPoser.Api.ActorType do
   @doc ~S"""
   Python: `ActorType.SetName`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetName(<StringType> name)`.
+
   ```text
   Set the (external) name for the scene object.  
   <NoneType> SetName(<StringType>)
@@ -1688,6 +1698,8 @@ defmodule ExPoser.Api.ActorType do
 
   @doc ~S"""
   Python: `ActorType.SetNumbSubdivLevels`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetNumbSubdivLevels(<IntType> levels)`.
 
   ```text
   Set the number of subdivision levels for this actor.
@@ -1702,6 +1714,8 @@ defmodule ExPoser.Api.ActorType do
 
   @doc ~S"""
   Python: `ActorType.SetNumbSubdivRenderLevels`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetNumbSubdivRenderLevels(<IntType> levels)`.
 
   ```text
   Set the number of subdivision levels for this actor.
@@ -1981,6 +1995,8 @@ defmodule ExPoser.Api.ActorType do
   @doc ~S"""
   Python: `ActorType.SetSubdivideWithFigure`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetSubdivideWithFigure(<IntType> subdivide)`.
+
   ```text
   Set the number of subdivision levels for this actor.
    <NoneType> SetSubdivideWithFigure(<IntType>)
@@ -2062,6 +2078,8 @@ defmodule ExPoser.Api.ActorType do
 
   @doc ~S"""
   Python: `ActorType.SetZoneVertexWeights`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetZoneVertexWeights(<ActorType> affectedObject, <FloatType list> newWeights)`.
 
   ```text
   Set the list of vertex weights for a magnet zone for the specified affected object.
