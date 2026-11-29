@@ -297,7 +297,7 @@ defmodule ExPoser.Actor do
   def set!(a, internal, value, opts), do: a |> set(internal, value, opts) |> Ref.unwrap!()
 
   @doc false
-  @spec to_handle({:ok, list()} | {:error, Error.t()}, t()) ::
+  @spec to_handle({:ok, list()} | {:error, Error.t()}, Ref.ref()) ::
           {:ok, ExPoser.Handle.t()} | {:error, Error.t()}
   def to_handle({:ok, [_, %ExPoser.Handle{} = h]}, _a), do: {:ok, h}
   def to_handle({:ok, [_, nil]}, a), do: {:error, Error.not_found(Ref.path(a))}
