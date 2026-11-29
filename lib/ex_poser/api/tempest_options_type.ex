@@ -508,6 +508,8 @@ defmodule ExPoser.Api.TempestOptionsType do
   @doc ~S"""
   Python: `TempestOptionsType.SetFilterSize`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetFilterSize(<IntType> size)`.
+
   ```text
   Set the post filter size.
   <NoneType> SetFilterSize(<IntType size)
@@ -637,6 +639,8 @@ defmodule ExPoser.Api.TempestOptionsType do
 
   @doc ~S"""
   Python: `TempestOptionsType.SetHider`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetHider(<StringType> hider)`.
 
   ```text
   Set the current hider. Possible values are poser.kHiderREYES and poser.kHiderRayTrace.
@@ -814,6 +818,8 @@ defmodule ExPoser.Api.TempestOptionsType do
 
   @doc ~S"""
   Python: `TempestOptionsType.SetShadows`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetShadows(<IntType> doShadows)`.
 
   ```text
   Set if shadows are being rendered.

@@ -318,6 +318,8 @@ defmodule ExPoser.Api.ClothSimulatorType do
   @doc ~S"""
   Python: `ClothSimulatorType.SetName`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetName(<StringType> name)`.
+
   ```text
   Set the name.
   <NoneType> SetName(<StringType>)

@@ -305,6 +305,16 @@ defmodule ExPoser.Gen.Model do
     }
   end
 
+  # An override's signature can disagree with the docstring shown below it,
+  # so say where it came from. Joined to any other note.
+  defp notes(note, :override, key, ctx) do
+    line = ctx.overrides["signatures"][key]
+    from = "signature from priv/poser_api_overrides.json, `#{line}`"
+    if note, do: "#{note}; #{from}", else: from
+  end
+
+  defp notes(note, _source, _key, _ctx), do: note
+
   defp required_params(params) do
     {vars, _} =
       Enum.map_reduce(params, MapSet.new(), fn p, seen ->
@@ -405,7 +415,7 @@ defmodule ExPoser.Gen.Model do
               params: params,
               returns: sig.returns,
               source: source,
-              note: note
+              note: notes(note, source, key, ctx)
             })
 
           {:ok,

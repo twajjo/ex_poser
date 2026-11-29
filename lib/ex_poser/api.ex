@@ -313,6 +313,8 @@ defmodule ExPoser.Api do
   @doc ~S"""
   Python: `poser.NewMotionRig`
 
+  Note: signature from priv/poser_api_overrides.json, `<MotionRigType> NewMotionRig()`.
+
   ```text
   Create a new motion rig. Motion rigs are for internal use in Poser and are not intended for use by third party script authors. We won't stop you from doing it anyway, use at your own risk.
   <MotionRigType> NewMotionRig(<NoneType>)
@@ -391,6 +393,8 @@ defmodule ExPoser.Api do
   @doc ~S"""
   Python: `poser.PrefsLocation`
 
+  Note: signature from priv/poser_api_overrides.json, `<StringType> PrefsLocation({<BoolType> includeFileName})`.
+
   ```text
   Get the Poser Prefs dir
   <String> PrefsLocation([<BoolType> includeFileName])
@@ -414,6 +418,8 @@ defmodule ExPoser.Api do
 
   @doc ~S"""
   Python: `poser.ProcessCommand`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> ProcessCommand(<IntType> commandId)`.
 
   ```text
   Send a command to Poser, <NoneType> ProcessCommand(<IntType>)
@@ -565,6 +571,8 @@ defmodule ExPoser.Api do
   @doc ~S"""
   Python: `poser.SetCurrentRoom`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetCurrentRoom(<IntType> roomId)`.
+
   ```text
   Set the current room of the UI via room id.
   SetCurrentRoom(<IntType>)
@@ -697,6 +705,8 @@ defmodule ExPoser.Api do
   @doc ~S"""
   Python: `poser.UpdateButtonJsonPath`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> UpdateButtonJsonPath(<StringType> jsonFilePath)`.
+
   ```text
   Assign path to currently active json button file.
   <NoneType> UpdateButtonJsonPath(<StringType> jsonFilePath]
@@ -708,6 +718,8 @@ defmodule ExPoser.Api do
 
   @doc ~S"""
   Python: `poser.UpdateWacrosJsonPath`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> UpdateWacrosJsonPath(<StringType> jsonFilePath)`.
 
   ```text
   Assign path to currently active json wacros file.
@@ -767,6 +779,8 @@ defmodule ExPoser.Api do
 
   @doc ~S"""
   Python: `poser.WxAuiManager`
+
+  Note: signature from priv/poser_api_overrides.json, `<object> WxAuiManager()`.
 
   ```text
   Get the wxAuiManager of the Poser UI.

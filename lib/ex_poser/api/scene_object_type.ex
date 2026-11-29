@@ -211,6 +211,8 @@ defmodule ExPoser.Api.SceneObjectType do
   @doc ~S"""
   Python: `SceneObjectType.SetName`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetName(<StringType> name)`.
+
   ```text
   Set the (external) name for the scene object.  
   <NoneType> SetName(<StringType>)

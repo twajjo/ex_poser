@@ -92,6 +92,23 @@ defmodule ExPoser.Gen.ModelTest do
              "callback parameters dropped"
   end
 
+  test "an override signature is noted, since the docstring may disagree" do
+    dump = "test/fixtures/gen_api.json" |> File.read!() |> JSON.decode!()
+    line = "<NoneType> SetFrame(<IntType> frame)"
+
+    overrides =
+      "test/fixtures/gen_overrides.json"
+      |> Overrides.load()
+      |> put_in(["signatures", "SceneType.SetFrame"], line)
+
+    model = Model.build(dump, overrides, PoserTest.GenApi)
+    f = fun(model, "SceneType", :set_frame)
+    assert f.source == :override
+    assert f.note == "signature from priv/poser_api_overrides.json, `#{line}`"
+    assert model.manifest["entries"]["SceneType.SetFrame"]["note"] == f.note
+    refute fun(model, "SceneType", :frame).note
+  end
+
   test "smoke_skip keeps a function out of the getters", %{model: model} do
     refute fun(model, "SceneType", :num_frames).getter?
     assert fun(model, "SceneType", :frame).getter?

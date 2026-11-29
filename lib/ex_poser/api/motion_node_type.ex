@@ -23,6 +23,8 @@ defmodule ExPoser.Api.MotionNodeType do
   @doc ~S"""
   Python: `MotionNodeType.SetName`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetName(<StringType> name)`.
+
   ```text
   Set the name for the node.
   <NoneType> SetName(<StringType>)
@@ -35,6 +37,8 @@ defmodule ExPoser.Api.MotionNodeType do
 
   @doc ~S"""
   Python: `MotionNodeType.SetParent`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetParent(<MotionNodeType> parent)`.
 
   ```text
   Set the parent node for this node.
@@ -49,6 +53,8 @@ defmodule ExPoser.Api.MotionNodeType do
   @doc ~S"""
   Python: `MotionNodeType.SetPointAtMeActor`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetPointAtMeActor(<ActorType> actor)`.
+
   ```text
   Set the actor that points at this node.
   <NoneType> SetPointAtMeActor(<ActorType>)
@@ -61,6 +67,8 @@ defmodule ExPoser.Api.MotionNodeType do
 
   @doc ~S"""
   Python: `MotionNodeType.SetReferenceActor`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetReferenceActor(<ActorType> actor)`.
 
   ```text
   Set the reference actor for the node.
@@ -75,6 +83,8 @@ defmodule ExPoser.Api.MotionNodeType do
   @doc ~S"""
   Python: `MotionNodeType.SetTargetActor`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetTargetActor(<ActorType> actor)`.
+
   ```text
   Set the target actor for the node.
   <NoneType> SetTargetActor(<ActorType>)
@@ -87,6 +97,8 @@ defmodule ExPoser.Api.MotionNodeType do
 
   @doc ~S"""
   Python: `MotionNodeType.SetWorldTransformFromAxes`
+
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetWorldTransformFromAxes(<FloatType 3 Tuple> tuple1, <FloatType 3 Tuple> tuple2, <FloatType 3 Tuple> tuple3, <FloatType 3 Tuple> tuple4)`.
 
   ```text
   Sets a world transformation.

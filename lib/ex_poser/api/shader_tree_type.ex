@@ -135,6 +135,8 @@ defmodule ExPoser.Api.ShaderTreeType do
   @doc ~S"""
   Python: `ShaderTreeType.SetRendererRootNode`
 
+  Note: signature from priv/poser_api_overrides.json, `<NoneType> SetRendererRootNode(<EnumType> renderer, <ShaderNodeType> node)`.
+
   ```text
   Set output node for desired renderer.
   The enum must poser.kRenderEngineCodeConstant.

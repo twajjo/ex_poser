@@ -192,6 +192,8 @@ defmodule ExPoser.Api.MovieMakerType do
   @doc ~S"""
   Python: `MovieMakerType.RenderImages`
 
+  Note: signature from priv/poser_api_overrides.json, `<BoolType> RenderImages(<StringType> filePath, {<IntType> compression})`.
+
   ```text
   Write out the animation to a sequence of image file from the OutputStartFrame to the OutputEndFrame. Filepath should be a full path ending in a basename_0000.png The extension can be one of: png|jpg|tif|bmp|tga|psd  When writing out jpg the compression can be specified (10=best compression, 100=best quality), otherwise the compression parameter is ignored. 
   <BoolType> MakeMovie(<StringType> filePath, {<IntType> compression})
