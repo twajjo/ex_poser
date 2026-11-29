@@ -17,6 +17,7 @@
 | Shader node | `%ExPoser.ShaderNode{tree, internal, name}` | The internal name is the key. |
 | Node input and node output | `%ExPoser.ShaderInput{node, internal, name}`, `%ExPoser.ShaderOutput{node, internal, name}` | The internal name is the key. |
 | A shader tree's nodes, inputs, links and roots | `%ExPoser.ShaderTree.Snapshot{tree, nodes, roots}` | Plain data with no handles. See [Materials](materials.md). |
+| The scene's render settings (renderer, output size, resolution, background, render flags) | `ExPoser.Render` functions (no struct) | Atom keys from `ExPoser.Render.props/0`. `ExPoser.Render.settings/1` reads them all as a plain map, which `ExPoser.Render.set/1` can set back. [Rendering](rendering.md) gives the one exception. |
 | Dial, or "parm" in PoserPython | `%ExPoser.Parameter{actor, internal, name}` | The internal name (`InternalParameter`) is the key, e.g. `"yrot"` for the dial labelled "yRotate". |
 | Internal name | A step in the struct's path | `ExPoser.Ref.path/1` shows it: `[figure: "Figure 1", actor: "BODY:1", parm: "yrot"]`. |
 | Frame number | An integer from 0, as in PoserPython | GUI frame 1 is `frame: 0`. The docs give both numbers wherever a frame appears. |
