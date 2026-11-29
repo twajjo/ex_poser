@@ -69,6 +69,13 @@ defmodule ExPoser.MixProject do
           ExPoser.Light.Snapshot,
           ExPoser.Camera,
           ExPoser.Camera.Snapshot,
+          ExPoser.Material,
+          ExPoser.MaterialLayer,
+          ExPoser.ShaderTree,
+          ExPoser.ShaderTree.Snapshot,
+          ExPoser.ShaderNode,
+          ExPoser.ShaderInput,
+          ExPoser.ShaderOutput,
           ExPoser.Parameter,
           ExPoser.Batch
         ],

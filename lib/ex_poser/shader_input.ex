@@ -4,6 +4,7 @@ defmodule ExPoser.ShaderInput do
 
   `name` is the display name, `nil` on structs built by
   `ExPoser.ShaderNode.input/2`.
+  [Materials](materials.md) explains how to read, write and link inputs.
 
       iex> tree = %ExPoser.ShaderTree{owner: :background}
       iex> node = %ExPoser.ShaderNode{tree: tree, internal: "Image_Map"}

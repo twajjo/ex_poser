@@ -4,6 +4,7 @@ defmodule ExPoser.ShaderOutput do
 
   `name` is the display name, `nil` on structs built by
   `ExPoser.ShaderNode.output/2`.
+  [Materials](materials.md) explains how outputs are linked to inputs.
 
       iex> tree = %ExPoser.ShaderTree{owner: :background}
       iex> node = %ExPoser.ShaderNode{tree: tree, internal: "Image_Map"}

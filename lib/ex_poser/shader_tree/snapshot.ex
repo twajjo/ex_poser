@@ -1,6 +1,7 @@
 defmodule ExPoser.ShaderTree.Snapshot do
   @moduledoc """
   A shader tree's state, as read by `ExPoser.ShaderTree.snapshot/2`.
+  [Materials](materials.md) explains what a snapshot holds.
 
   `tree` is the tree that was read. `nodes` has one map per node, in Poser's
   order, with the keys `:internal`, `:name`, `:type`, `:location`, `:root`,
