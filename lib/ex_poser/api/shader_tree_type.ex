@@ -141,11 +141,11 @@ defmodule ExPoser.Api.ShaderTreeType do
   <NoneType> SetRendererRootNode(<ShaderNodeType> node, <EnumType> renderer)
   ```
   """
-  @spec set_renderer_root_node(ExPoser.Handle.t(), ExPoser.Handle.t(), integer(), keyword()) ::
+  @spec set_renderer_root_node(ExPoser.Handle.t(), integer(), ExPoser.Handle.t(), keyword()) ::
           {:ok, nil} | {:error, ExPoser.Error.t()}
-  def set_renderer_root_node(%ExPoser.Handle{class: c} = handle, node, renderer, opts \\ [])
+  def set_renderer_root_node(%ExPoser.Handle{class: c} = handle, renderer, node, opts \\ [])
       when c in @accepts,
-      do: ExPoser.Call.method(handle, "SetRendererRootNode", [node, renderer], [], opts)
+      do: ExPoser.Call.method(handle, "SetRendererRootNode", [renderer, node], [], opts)
 
   @doc ~S"""
   Python: `ShaderTreeType.UpdatePreview`
