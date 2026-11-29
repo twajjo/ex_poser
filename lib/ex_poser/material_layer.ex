@@ -4,6 +4,7 @@ defmodule ExPoser.MaterialLayer do
 
   The struct is a name path: `material` is the `ExPoser.Material` and `name`
   is the name Poser's `LayerByName(name)` looks up.
+  [Materials](materials.md) explains layers and how Poser names them.
 
       iex> prop = %ExPoser.Actor{figure: nil, internal: "ball", name: "Ball"}
       iex> skin = %ExPoser.Material{owner: prop, name: "Preview"}

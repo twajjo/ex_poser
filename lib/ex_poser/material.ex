@@ -5,6 +5,7 @@ defmodule ExPoser.Material do
   The struct is a name path, not a live handle: `owner` is the
   `ExPoser.Figure` or `ExPoser.Actor` that holds it, and `name` is the name
   Poser's `Material(name)` looks up.
+  [Materials](materials.md) explains flat settings, layers and shader trees.
 
       iex> fig = %ExPoser.Figure{internal: "figure 1", name: "Andy"}
       iex> hip = %ExPoser.Actor{figure: fig, internal: "hip", name: "Hip"}

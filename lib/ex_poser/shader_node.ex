@@ -4,6 +4,7 @@ defmodule ExPoser.ShaderNode do
 
   `internal` is a string, or `{:created, k}` for the node a later batch step
   creates. `name` is the display name, `nil` on structs built here.
+  [Materials](materials.md) explains nodes, inputs and outputs.
 
       iex> tree = %ExPoser.ShaderTree{owner: :atmosphere}
       iex> node = %ExPoser.ShaderNode{tree: tree, internal: "Image_Map"}

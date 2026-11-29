@@ -7,6 +7,8 @@ defmodule ExPoser.ShaderTree do
   `:atmosphere` or `:background`. Build one with `ExPoser.Material.tree/1`,
   `ExPoser.MaterialLayer.tree/1`, `ExPoser.Scene.atmosphere_tree/0` or
   `ExPoser.Scene.background_tree/0`.
+  [Materials](materials.md) explains nodes, renderer roots and their firefly
+  and superfly limit, and snapshots.
 
       iex> ExPoser.Ref.path(%ExPoser.ShaderTree{owner: :background})
       [tree: :background]
