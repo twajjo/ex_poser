@@ -210,6 +210,36 @@ defmodule ExPoser.Render do
   @spec set!(atom(), term(), keyword()) :: :ok
   def set!(key, value, opts), do: key |> set(value, opts) |> Ref.unwrap!()
 
+  @doc group: "Settings"
+  @doc """
+  Reads every render setting in one batch, as a map from each key in
+  `props/0` to its value. A setting Poser reads as `None` is left out, so
+  the map can be given back to `set/1` unchanged. Options: `:server`,
+  `:timeout`.
+
+  ## Examples
+
+      ExPoser.Render.settings()
+      #=> {:ok, %{engine: :firefly, output_res: {640, 480}, ...}}
+  """
+  @spec settings(keyword()) :: {:ok, %{atom() => term()}} | {:error, Error.t()}
+  def settings(opts \\ []) do
+    with {:ok, map} <- get(props(), opts),
+         do: {:ok, map |> Enum.reject(fn {_key, value} -> is_nil(value) end) |> Map.new()}
+  end
+
+  @doc group: "Settings"
+  @doc """
+  Like `settings/1`, but returns the map and raises `ExPoser.Error` on failure.
+
+  ## Examples
+
+      ExPoser.Render.settings!() |> ExPoser.Render.set!()
+      #=> :ok
+  """
+  @spec settings!(keyword()) :: %{atom() => term()}
+  def settings!(opts \\ []), do: opts |> settings() |> Ref.unwrap!()
+
   @doc false
   # The property table, for the test that checks its names against Poser's API.
   @spec table() :: %{atom() => {String.t(), String.t(), atom()}}
