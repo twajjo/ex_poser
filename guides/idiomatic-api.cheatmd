@@ -251,6 +251,23 @@ tree = ExPoser.Material.tree(skin)
 # each renderer's root. Release every handle.
 ```
 
+## Change the render size
+{: .col-2}
+
+### Idiomatic
+
+```elixir
+{:ok, :ok} = ExPoser.Render.set(%{output_res: {1920, 1080}})
+# every setting, as a plain map
+{:ok, preset} = ExPoser.Render.settings()
+```
+
+### ExPoser.Api
+
+```elixir
+{:ok, nil} = ExPoser.Api.SceneType.set_output_res(scene, 1920, 1080)
+```
+
 ## Get a handle
 {: .col-2}
 
