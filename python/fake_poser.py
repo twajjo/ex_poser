@@ -9,6 +9,7 @@ import time
 import types
 
 import fake_materials
+import fake_render
 
 NUM_FRAMES = 30
 
@@ -360,9 +361,10 @@ class FigureType(fake_materials.MaterialHolder):
         raise error("Figure has no actor by that name")
 
 
-class SceneType(object):
+class SceneType(fake_render.RenderSettings):
     def __init__(self):
         self._frame = 0
+        self._init_render_settings()
         frame = self.Frame
         actors = [ActorType("hip", scene_frame=frame), ActorType("chest", scene_frame=frame),
                   ActorType(u"Ünïcode 頭", scene_frame=frame)]
