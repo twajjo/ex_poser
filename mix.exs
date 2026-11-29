@@ -37,6 +37,7 @@ defmodule ExPoser.MixProject do
         "guides/batching.md",
         "guides/lights-and-cameras.md",
         "guides/materials.md",
+        "guides/rendering.md",
         "guides/errors.md",
         "guides/generated-api.md",
         "guides/idiomatic-api.cheatmd",
@@ -52,6 +53,7 @@ defmodule ExPoser.MixProject do
           "guides/batching.md",
           "guides/lights-and-cameras.md",
           "guides/materials.md",
+          "guides/rendering.md",
           "guides/errors.md",
           "guides/generated-api.md"
         ],
@@ -76,6 +78,7 @@ defmodule ExPoser.MixProject do
           ExPoser.ShaderNode,
           ExPoser.ShaderInput,
           ExPoser.ShaderOutput,
+          ExPoser.Render,
           ExPoser.Parameter,
           ExPoser.Batch
         ],

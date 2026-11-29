@@ -2,6 +2,7 @@ defmodule ExPoser.Render do
   @moduledoc """
   The scene's render settings: the renderer, output size and frame range,
   resolution, background and the render flags.
+  [Rendering](rendering.md) explains the keys, presets and units.
 
   There is no struct and no handle. Each setting is an atom key from
   `props/0`, read with `get/2` and set with `set/1`, `set/2` or `set/3`.
