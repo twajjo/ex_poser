@@ -29,6 +29,16 @@ defmodule ExPoser.Gen.RealGeneratedTest do
            )
   end
 
+  test "set_renderer_root_node takes the renderer code first, as Poser does" do
+    m = "priv/poser_api_manifest.json" |> File.read!() |> JSON.decode!()
+    assert m["entries"]["ShaderTreeType.SetRendererRootNode"]["source"] == "override"
+
+    {:docs_v1, _, _, _, _, _, docs} = Code.fetch_docs(ExPoser.Api.ShaderTreeType)
+
+    assert {_, _, ["set_renderer_root_node(handle, renderer, node, opts \\\\ [])"], _, _} =
+             List.keyfind(docs, {:function, :set_renderer_root_node, 4}, 0)
+  end
+
   test "spot checks" do
     for {mod, fun, arity} <- [
           {ExPoser.Api, :scene, 1},

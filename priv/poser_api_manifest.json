@@ -11672,7 +11672,7 @@
       "getter": false,
       "module": "ExPoser.Api.ShaderTreeType",
       "returns": "NoneType",
-      "source": "docstring",
+      "source": "override",
       "status": "generated",
       "unknown_types": []
     },
@@ -14259,10 +14259,10 @@
       "DialogTextEntry.new",
       "ImageType.new"
     ],
-    "docstring": 1054,
+    "docstring": 1053,
     "generated": 1098,
     "getters": 486,
-    "override": 44,
+    "override": 45,
     "skipped": 11,
     "total": 1109,
     "unknown_types": [

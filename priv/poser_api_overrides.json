@@ -34,6 +34,7 @@
     "SceneType.SetGeometricOutline": "<NoneType> SetGeometricOutline(<BoolType> enabled)",
     "SceneType.SetGeometricOutlineWelding": "<NoneType> SetGeometricOutlineWelding(<BoolType> enabled)",
     "SceneType.SetResolution": "<NoneType> SetResolution(<FloatType> scale, {<IntType> unit = 0})",
+    "ShaderTreeType.SetRendererRootNode": "<NoneType> SetRendererRootNode(<EnumType> renderer, <ShaderNodeType> node)",
     "TempestOptionsType.SetFilterSize": "<NoneType> SetFilterSize(<IntType> size)",
     "TempestOptionsType.SetHider": "<NoneType> SetHider(<StringType> hider)",
     "TempestOptionsType.SetShadows": "<NoneType> SetShadows(<IntType> doShadows)",
