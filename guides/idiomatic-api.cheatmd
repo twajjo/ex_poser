@@ -181,6 +181,76 @@ rig = ExPoser.Light.snapshot_all!()
 # type first. Release every handle.
 ```
 
+## Set a texture map
+{: .col-2}
+
+### Idiomatic
+
+```elixir
+# atoms come from ExPoser.Material.props/0
+{:ok, :ok} = ExPoser.Material.set(skin, :texture_map, "skin.png")
+```
+
+### ExPoser.Api
+
+```elixir
+{:ok, mat} = ExPoser.Api.ActorType.material(actor, "Skin")
+{:ok, nil} = ExPoser.Api.MaterialType.set_texture_map_file_name(mat, "skin.png")
+ExPoser.Client.release([mat])
+```
+
+## Swap a texture node
+{: .col-2}
+
+### Idiomatic
+
+```elixir
+tree = ExPoser.Material.tree(skin)
+{:ok, image} = ExPoser.ShaderTree.create_node(tree, "image_map")
+src = ExPoser.ShaderNode.input(image, "Image_Source")
+{:ok, :ok} = ExPoser.ShaderInput.set(src, "C:/tex/a.png")
+# nil when the renderer has no root
+{:ok, surface} = ExPoser.ShaderTree.root(tree, :firefly)
+color = ExPoser.ShaderNode.input(surface, "Diffuse_Color")
+{:ok, :ok} = ExPoser.ShaderInput.link(color, image)
+```
+
+### ExPoser.Api
+
+```elixir
+{:ok, mat} = ExPoser.Api.ActorType.material(actor, "Skin")
+{:ok, tree} = ExPoser.Api.MaterialType.shader_tree(mat)
+{:ok, image} = ExPoser.Api.ShaderTreeType.create_node(tree, "image_map")
+{:ok, src} = ExPoser.Api.ShaderNodeType.input_by_internal_name(image, "Image_Source")
+{:ok, nil} = ExPoser.Api.ShaderNodeInputType.set_string(src, "C:/tex/a.png")
+fire = ExPoser.Const.render_engine_code(:firefly)
+{:ok, surface} = ExPoser.Api.ShaderTreeType.renderer_root_node(tree, fire)
+{:ok, color} = ExPoser.Api.ShaderNodeType.input_by_internal_name(surface, "Diffuse_Color")
+{:ok, nil} = ExPoser.Api.ShaderNodeType.connect_to_input(image, color)
+ExPoser.Client.release([mat, tree, image, src, surface, color])
+```
+
+## Read a tree
+{: .col-2}
+
+### Idiomatic
+
+```elixir
+tree = ExPoser.Material.tree(skin)
+{:ok, snap} = ExPoser.ShaderTree.snapshot(tree)
+# snap.nodes: maps with inputs and outputs; an input's :from is its link
+# snap.roots: renderer => root node's internal name
+```
+
+### ExPoser.Api
+
+```elixir
+# per node: read its name, type and location,
+# then each input (type, value, InNode and
+# InOutput) and each output. Ask the tree for
+# each renderer's root. Release every handle.
+```
+
 ## Get a handle
 {: .col-2}
 
