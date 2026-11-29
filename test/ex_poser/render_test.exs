@@ -3,7 +3,7 @@ defmodule ExPoser.RenderTest do
 
   import PoserTest.ClientCase
 
-  alias ExPoser.{Client, Render}
+  alias ExPoser.{Batch, Client, Render}
 
   doctest ExPoser.Render
 
@@ -106,5 +106,41 @@ defmodule ExPoser.RenderTest do
     assert_no_handles(c)
   end
 
+  test "settings leaves out nil values", %{c: c} do
+    fake_none_getters(c, 1)
+    settings = Render.settings!(server: c)
+
+    for key <- [:cast_shadows, :ignore_shader_trees, :ground_shadows] do
+      refute Map.has_key?(settings, key)
+    end
+
+    assert Render.set!(settings, server: c) == :ok
+    fake_none_getters(c, 0)
+    assert_no_handles(c)
+  end
+
+  test "settings reads every key in one request", %{c: c} do
+    before = Client.request_count(server: c)
+    Render.get!(:engine, server: c)
+    one_get = Client.request_count(server: c) - before
+
+    before = Client.request_count(server: c)
+    assert {:ok, settings} = Render.settings(server: c)
+    assert Client.request_count(server: c) - before == one_get
+    assert settings |> Map.keys() |> Enum.sort() == Render.props()
+    assert_no_handles(c)
+  end
+
+  test "settings then set changes nothing", %{c: c} do
+    first = Render.settings!(server: c)
+    assert Render.set!(first, server: c) == :ok
+    assert Render.settings!(server: c) == first
+    assert_no_handles(c)
+  end
+
   defp assert_no_handles(c), do: assert({:ok, %{"handles" => 0}} = Client.stats(server: c))
+
+  defp fake_none_getters(c, on) do
+    Batch.new() |> Batch.call(:scene, "SetFakeNoneGetters", [on]) |> Batch.run!(server: c)
+  end
 end
