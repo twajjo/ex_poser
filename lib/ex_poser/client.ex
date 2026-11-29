@@ -21,6 +21,8 @@ defmodule ExPoser.Client do
 
   alias ExPoser.{Codec, Error, Events, Handle, Session}
 
+  alias ExPoser.Client.Wire
+
   @version Mix.Project.config()[:version]
 
   @defaults [
@@ -158,7 +160,7 @@ defmodule ExPoser.Client do
     with :ok <- valid_timeout(timeout),
          nil <- stale_handle(req, state.epoch),
          {id, state} = next_id(state),
-         {:ok, frame} <- build_frame(req, id) do
+         {:ok, frame} <- Wire.build_frame(req, id) do
       state = disown(state, req)
       timeout = timeout || state.opts[:call_timeout]
 
@@ -271,23 +273,6 @@ defmodule ExPoser.Client do
     {:ok, state, {:continue, :connect}}
   end
 
-  defp batch_op({:call, name, args}), do: batch_op({:call, name, args, []})
-  defp batch_op({:call, name, args, kw}), do: {:C, name, Codec.to_wire(args), kw_map(kw)}
-  defp batch_op({:invoke, t, m, args}), do: batch_op({:invoke, t, m, args, []})
-
-  defp batch_op({:invoke, t, m, args, kw}),
-    do: {:I, Codec.to_wire(t), m, Codec.to_wire(args), kw_map(kw)}
-
-  defp batch_op({:get_attr, t, attr}), do: {:G, Codec.to_wire(t), attr}
-
-  # Malformed arguments must not crash the shared client: report them to the caller.
-  defp build_frame(req, id) do
-    {:ok, frame(req, id)}
-  rescue
-    e in [ArgumentError, FunctionClauseError, Protocol.UndefinedError] ->
-      {:error, %Error{kind: :bad_request, message: Exception.message(e)}}
-  end
-
   # The handshake runs in a task so requests keep getting fast `:disconnected`
   # replies while a connect hangs (e.g. a firewall dropping SYNs).
   defp connect(%{connecting: ref} = state) when ref != nil, do: state
@@ -379,21 +364,6 @@ defmodule ExPoser.Client do
 
   defp disown(state, _req), do: state
 
-  defp frame({:call, name, args, kw}, id), do: {:C, id, name, Codec.to_wire(args), kw_map(kw)}
-
-  defp frame({:invoke, target, method, args, kw}, id),
-    do: {:I, id, Codec.to_wire(target), method, Codec.to_wire(args), kw_map(kw)}
-
-  defp frame({:get_attr, target, attr}, id), do: {:G, id, Codec.to_wire(target), attr}
-  defp frame({:batch, ops}, id), do: {:B, id, Enum.map(ops, &batch_op/1)}
-  defp frame({:release, handles}, id), do: {:R, id, Codec.to_wire(handles)}
-
-  defp frame({:raw, module, function, args}, id),
-    do: {:X, id, module, function, Codec.to_wire(args)}
-
-  defp frame(:ping, id), do: {:ping, id}
-  defp frame(:stats, id), do: {:S, id}
-
   defp handle_frame(bin, state) do
     state = %{state | last_inbound: System.monotonic_time(:millisecond)}
 
@@ -451,8 +421,6 @@ defmodule ExPoser.Client do
   defp kind(_), do: :request
 
   defp kw(opts), do: Keyword.get(opts, :kw, [])
-
-  defp kw_map(kw), do: Map.new(kw, fn {k, v} -> {to_string(k), Codec.to_wire(v)} end)
 
   defp next_id(state), do: {state.next_id, %{state | next_id: state.next_id + 1}}
 
@@ -544,7 +512,7 @@ defmodule ExPoser.Client do
   defp send_untracked(state, req) do
     {id, state} = next_id(state)
     entry = %{from: nil, timer: nil, kind: :request, t0: 0}
-    send_request(%{state | pending: Map.put(state.pending, id, entry)}, frame(req, id))
+    send_request(%{state | pending: Map.put(state.pending, id, entry)}, Wire.frame(req, id))
   end
 
   defp server(opts), do: Keyword.get(opts, :server, __MODULE__)
