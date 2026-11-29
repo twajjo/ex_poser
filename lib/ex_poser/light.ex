@@ -20,33 +20,7 @@ defmodule ExPoser.Light do
   @type t :: %__MODULE__{actor: ExPoser.Actor.t()}
 
   alias ExPoser.{Actor, Batch, Client, Error, Parameter, Ref, Scene}
-  alias ExPoser.Light.Snapshot
-
-  @props %{
-    type: {"LightType", "SetLightType"},
-    attenuation: {"LightAttenType", "SetLightAttenType"},
-    on: {"LightOn", "SetLightOn"},
-    preview: {"LightPreview", "SetLightPreview"},
-    shadow: {"Shadow", "SetShadow"},
-    casts_shadows: {"CastsShadows", "SetCastsShadows"},
-    ray_trace_shadows: {"RayTraceShadows", "SetRayTraceShadows"},
-    shadow_bias_min: {"ShadowBiasMin", "SetShadowBiasMin"},
-    shadow_bias_max: {"ShadowBiasMax", "SetShadowBiasMax"},
-    shadow_blur_radius: {"ShadowBlurRadius", "SetShadowBlurRadius"},
-    shadow_raytrace_softness: {"ShadowRaytraceSoftness", "SetShadowRaytraceSoftness"},
-    shadow_samples: {"ShadowSamples", "SetShadowSamples"},
-    ambient_occlusion: {"AmbientOcclusion", "SetAmbientOcclusion"},
-    ambient_occlusion_bias: {"AmbientOcclusionBias", "SetAmbientOcclusionBias"},
-    ambient_occlusion_distance: {"AmbientOcclusionDistance", "SetAmbientOcclusionDistance"},
-    ambient_occlusion_strength: {"AmbientOcclusionStrength", "SetAmbientOcclusionStrength"}
-  }
-
-  @enums %{
-    type: %{infinite: 0, spot: 1, point: 2, image: 3, area: 4},
-    attenuation: %{poser: 0, inverse_linear: 1, inverse_square: 2}
-  }
-
-  @color_codes [23, 24, 25]
+  alias ExPoser.Light.{Props, Snapshot}
 
   @doc group: "Snapshots"
   @doc """
@@ -189,7 +163,7 @@ defmodule ExPoser.Light do
       raise ArgumentError, "light name must be a string, got #{inspect(name)}"
     end
 
-    Enum.each(rest, fn {key, value} -> encode!(key, value) end)
+    Enum.each(rest, fn {key, value} -> Props.encode!(key, value) end)
 
     with {:ok, [light]} <- create_lights([name], [], opts),
          {:ok, :ok} <- set_unless_empty(light, rest, opts) do
@@ -264,7 +238,7 @@ defmodule ExPoser.Light do
   `:type` is `:infinite`, `:spot`, `:point`, `:image` or `:area`, and
   `:attenuation` is `:poser`, `:inverse_linear` or `:inverse_square`. A code
   Poser reports that isn't in those lists stays an integer. The properties are
-  `#{@props |> Map.keys() |> Enum.sort() |> Enum.map_join(", ", &inspect/1)}`.
+  `#{Props.table() |> Map.keys() |> Enum.sort() |> Enum.map_join(", ", &inspect/1)}`.
 
   All of it is one batch (two requests when `:color` is read). Options:
   `:server`, `:timeout`, and `:frame`, the frame dials (and the colour) are
@@ -281,7 +255,7 @@ defmodule ExPoser.Light do
   def get(light, key_or_keys, opts \\ [])
 
   def get(%__MODULE__{} = light, keys, opts) when is_list(keys) do
-    Enum.each(keys, &check_key!/1)
+    Enum.each(keys, &Props.check_key!/1)
     run_get(light, keys, opts)
   end
 
@@ -343,7 +317,7 @@ defmodule ExPoser.Light do
   @doc false
   # The property table, for tests: atom => {getter, setter}.
   @spec props() :: %{atom() => {String.t(), String.t()}}
-  def props, do: @props
+  def props, do: Props.table()
 
   @doc false
   # Reads `keys` (strings are dials; atoms are checked by the caller) of an
@@ -352,11 +326,11 @@ defmodule ExPoser.Light do
   def run_get(owner, keys, opts) do
     {frame, run} = split(opts)
 
-    with {:ok, colors} <- color_dials(owner, keys, run) do
-      batch = Enum.reduce(keys, Batch.new(), &add_get(&2, owner, &1, colors, frame))
+    with {:ok, colors} <- Props.color_dials(owner, keys, run) do
+      batch = Enum.reduce(keys, Batch.new(), &Props.add_get(&2, owner, &1, colors, frame))
 
       with {:ok, results} <- Batch.run(batch, run) do
-        {:ok, keys |> decode_all(results) |> Map.new()}
+        {:ok, keys |> Props.decode_all(results) |> Map.new()}
       end
     end
   end
@@ -380,8 +354,8 @@ defmodule ExPoser.Light do
   def run_set(owner, pairs, opts) do
     {frame, run} = split(opts)
 
-    with {:ok, colors} <- color_dials(owner, Enum.map(pairs, &elem(&1, 0)), run) do
-      batch = Enum.reduce(pairs, Batch.new(), &add_set(&2, owner, &1, colors, frame))
+    with {:ok, colors} <- Props.color_dials(owner, Enum.map(pairs, &elem(&1, 0)), run) do
+      batch = Enum.reduce(pairs, Batch.new(), &Props.add_set(&2, owner, &1, colors, frame))
       with {:ok, _} <- Batch.run(batch, run), do: {:ok, :ok}
     end
   end
@@ -427,7 +401,7 @@ defmodule ExPoser.Light do
   def set(%__MODULE__{} = light, attrs, opts) when is_map(attrs) and is_list(opts) do
     pairs =
       attrs
-      |> Enum.map(fn {key, value} -> {key, encode!(key, value)} end)
+      |> Enum.map(fn {key, value} -> {key, Props.encode!(key, value)} end)
       |> Enum.sort_by(fn {key, _value} -> key != :type end)
 
     run_set(light, pairs, opts)
@@ -565,52 +539,19 @@ defmodule ExPoser.Light do
   @spec snapshot_all!(keyword()) :: [Snapshot.t()]
   def snapshot_all!(opts \\ []), do: opts |> snapshot_all() |> Ref.unwrap!()
 
-  defp add_get(b, light, :color, colors, frame),
-    do: Enum.reduce(colors, b, &Batch.get(&2, dial(light.actor, &1), frame: frame))
-
-  defp add_get(b, light, key, _colors, frame) when is_binary(key),
-    do: Batch.get(b, dial(light.actor, key), frame: frame)
-
-  defp add_get(b, light, key, _colors, _frame) do
-    {getter, _setter} = Map.fetch!(@props, key)
-    Batch.call(b, light, getter, [])
-  end
-
-  defp add_set(b, light, {:color, {r, g, bl}}, colors, frame) do
-    colors
-    |> Enum.zip([r, g, bl])
-    |> Enum.reduce(b, fn {name, value}, acc ->
-      Batch.set(acc, dial(light.actor, name), value, frame: frame)
-    end)
-  end
-
-  defp add_set(b, light, {key, value}, _colors, frame) when is_binary(key),
-    do: Batch.set(b, dial(light.actor, key), value, frame: frame)
-
-  defp add_set(b, light, {key, value}, _colors, _frame) do
-    {_getter, setter} = Map.fetch!(@props, key)
-    Batch.call(b, light, setter, [value])
-  end
-
   # Splits the results by key type: atom keys are properties (into `props`,
   # minus `:type`), string keys are dial internal names (into `dials`).
   defp build_snapshot(light, keys, results) do
-    values = keys |> decode_all(results) |> Map.new()
+    values = keys |> Props.decode_all(results) |> Map.new()
     {type, values} = Map.pop!(values, :type)
     {props, dials} = Enum.split_with(values, fn {key, _value} -> is_atom(key) end)
 
     %Snapshot{name: light.actor.name, type: type, dials: Map.new(dials), props: Map.new(props)}
   end
 
-  defp check_key!(key) when is_binary(key) or key == :color, do: :ok
-  defp check_key!(key) when is_map_key(@props, key), do: :ok
-
-  defp check_key!(key),
-    do: raise(ArgumentError, "unknown light property #{inspect(key)}")
-
   defp check_snapshot!(%Snapshot{name: name, type: type, dials: dials, props: props}) do
     unless is_binary(name), do: raise(ArgumentError, "snapshot name must be a string")
-    encode!(:type, type)
+    Props.encode!(:type, type)
 
     Enum.each(dials, fn {dial, value} ->
       unless is_binary(dial) and is_number(value) do
@@ -632,7 +573,7 @@ defmodule ExPoser.Light do
           :ok
       end
 
-      encode!(key, value)
+      Props.encode!(key, value)
     end)
   end
 
@@ -642,36 +583,6 @@ defmodule ExPoser.Light do
     case names -- Enum.uniq(names) do
       [] -> :ok
       [name | _] -> raise ArgumentError, "duplicate snapshot name #{inspect(name)}"
-    end
-  end
-
-  # The internal names of the three colour dials, found by parm code in one
-  # request, when `keys` include :color. Handles are released.
-  defp color_dials(light, keys, opts) do
-    if :color in keys do
-      ops =
-        [
-          {:call, "Scene", []},
-          {:invoke, {:result, 0}, "ActorByInternalName", [light.actor.internal]}
-        ] ++
-          for(code <- @color_codes, do: {:invoke, {:result, 1}, "ParameterByCode", [code]}) ++
-          for(i <- 2..4, do: {:invoke, {:result, i}, "InternalName", []})
-
-      case Client.batch(ops, opts) do
-        {:ok, results} ->
-          # A failed release is not worth failing the caller's call for.
-          Ref.release_in(results, opts)
-          {:ok, Enum.drop(results, 5)}
-
-        {:error, %Error{kind: :batch_failed, details: %{partial: partial}} = error} ->
-          Ref.release_in(partial, opts)
-          {:error, error}
-
-        {:error, _} = error ->
-          error
-      end
-    else
-      {:ok, nil}
     end
   end
 
@@ -729,43 +640,6 @@ defmodule ExPoser.Light do
     end
   end
 
-  defp decode(:color, [r, g, b]), do: {r, g, b}
-  defp decode(key, [value]) when key in [:type, :attenuation], do: decode_enum(key, value)
-  defp decode(_key, [value]), do: value
-
-  defp decode_all(keys, results) do
-    {pairs, []} =
-      Enum.map_reduce(keys, results, fn key, rest ->
-        {mine, rest} = Enum.split(rest, if(key == :color, do: 3, else: 1))
-        {{key, decode(key, mine)}, rest}
-      end)
-
-    pairs
-  end
-
-  defp decode_enum(key, code) do
-    Enum.find_value(@enums[key], code, fn {atom, value} -> value == code && atom end)
-  end
-
-  defp encode!(:color, {r, g, b} = color) when is_number(r) and is_number(g) and is_number(b),
-    do: color
-
-  defp encode!(:color, other),
-    do: raise(ArgumentError, "color must be {r, g, b}, got #{inspect(other)}")
-
-  defp encode!(key, value) when key in [:type, :attenuation] do
-    case {value, @enums[key]} do
-      {code, _} when is_integer(code) -> code
-      {atom, codes} when is_map_key(codes, atom) -> codes[atom]
-      {other, _} -> raise ArgumentError, "unknown #{key} #{inspect(other)}"
-    end
-  end
-
-  defp encode!(key, value) do
-    check_key!(key)
-    value
-  end
-
   # Replaces each nil in `matched` with a light created for its snapshot, in
   # one request, or sends nothing when none is missing.
   defp fill_missing(snapshots, matched, run) do
@@ -800,7 +674,7 @@ defmodule ExPoser.Light do
       pairs = [{:type, snapshot.type} | Enum.sort(snapshot.props)] ++ dials
 
       Enum.reduce(pairs, acc, fn {key, value}, b ->
-        add_set(b, light, {key, encode!(key, value)}, nil, frame)
+        Props.add_set(b, light, {key, Props.encode!(key, value)}, nil, frame)
       end)
     end)
   end
@@ -808,7 +682,7 @@ defmodule ExPoser.Light do
   # One snapshot per light: dial names for all lights (two requests), then
   # one batch that reads every property and dial of every light.
   defp read_snapshots(lights, frame, run) do
-    prop_keys = [:type | @props |> Map.keys() |> List.delete(:type) |> Enum.sort()]
+    prop_keys = [:type | Props.table() |> Map.keys() |> List.delete(:type) |> Enum.sort()]
 
     with {:ok, rows} <- Ref.children_many(lights, "Parameters", [], run) do
       keys_per_light =
@@ -858,7 +732,7 @@ defmodule ExPoser.Light do
 
   defp snapshot_batch(pairs, frame) do
     Enum.reduce(pairs, Batch.new(), fn {light, keys}, acc ->
-      Enum.reduce(keys, acc, &add_get(&2, light, &1, nil, frame))
+      Enum.reduce(keys, acc, &Props.add_get(&2, light, &1, nil, frame))
     end)
   end
 
