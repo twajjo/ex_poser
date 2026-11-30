@@ -22,7 +22,7 @@ defmodule ExPoser.Render do
       true
   """
 
-  alias ExPoser.{Batch, Const, Error, Ref}
+  alias ExPoser.{Error, Ref, Settings}
 
   # key => {getter, setter, kind}
   @props %{
@@ -33,7 +33,7 @@ defmodule ExPoser.Render do
     bump_maps: {"RenderBumpMaps", "SetRenderBumpMaps", :int},
     cast_shadows: {"RenderCastShadows", "SetRenderCastShadows", :int},
     dim_autoscale: {"RenderDimAutoscale", "SetRenderDimAutoscale", :int},
-    engine: {"CurrentRenderEngine", "SetCurrentRenderEngine", :engine},
+    engine: {"CurrentRenderEngine", "SetCurrentRenderEngine", {:enum, :render_engine_code}},
     foreground_color: {"ForegroundColor", "SetForegroundColor", :color},
     ground_color: {"GroundColor", "SetGroundColor", :color},
     ground_shadows: {"GroundShadows", "SetGroundShadows", :int},
@@ -51,9 +51,7 @@ defmodule ExPoser.Render do
     to_new_window: {"RenderToNewWindow", "SetRenderToNewWindow", :int}
   }
 
-  # renderer atom => code, and code => atom
-  @engine_codes Map.new(Const.render_engine_code_keys(), &{&1, Const.render_engine_code(&1)})
-  @engines Map.new(@engine_codes, fn {engine, code} -> {code, engine} end)
+  @table %{target: :scene, label: "render", props: @props}
 
   @doc group: "Settings"
   @doc """
@@ -71,27 +69,7 @@ defmodule ExPoser.Render do
       #=> {:ok, %{output_res: {640, 480}, background_color: {0.5, 0.5, 0.5}}}
   """
   @spec get(atom() | [atom()], keyword()) :: {:ok, term()} | {:error, Error.t()}
-  def get(key_or_keys, opts \\ [])
-
-  def get([], opts) do
-    run_opts(opts)
-    {:ok, %{}}
-  end
-
-  def get(keys, opts) when is_list(keys) do
-    getters = Enum.map(keys, &elem(fetch_prop!(&1), 0))
-    opts = run_opts(opts)
-    batch = Enum.reduce(getters, Batch.new(), &Batch.call(&2, :scene, &1))
-
-    with {:ok, results} <- Batch.run(batch, opts) do
-      {:ok,
-       keys |> Enum.zip(results) |> Map.new(fn {key, value} -> {key, decode(key, value)} end)}
-    end
-  end
-
-  def get(key, opts) do
-    with {:ok, map} <- get([key], opts), do: {:ok, Map.fetch!(map, key)}
-  end
+  def get(key_or_keys, opts \\ []), do: Settings.get(@table, key_or_keys, opts)
 
   @doc group: "Settings"
   @doc """
@@ -117,7 +95,7 @@ defmodule ExPoser.Render do
       false
   """
   @spec props() :: [atom()]
-  def props, do: @props |> Map.keys() |> Enum.sort()
+  def props, do: Settings.props(@table)
 
   @doc group: "Settings"
   @doc """
@@ -154,11 +132,7 @@ defmodule ExPoser.Render do
   """
   @spec set(map(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
   @spec set(atom(), term()) :: {:ok, :ok} | {:error, Error.t()}
-  def set(attrs, opts) when is_map(attrs) and is_list(opts) do
-    calls = attrs |> Enum.sort() |> Enum.map(fn {key, value} -> check!(key, value) end)
-    opts = run_opts(opts)
-    run_calls(calls, opts)
-  end
+  def set(attrs, opts) when is_map(attrs) and is_list(opts), do: Settings.set(@table, attrs, opts)
 
   def set(key, value) when not is_map(key), do: set(key, value, [])
 
@@ -224,10 +198,7 @@ defmodule ExPoser.Render do
       #=> {:ok, %{engine: :firefly, output_res: {640, 480}, ...}}
   """
   @spec settings(keyword()) :: {:ok, %{atom() => term()}} | {:error, Error.t()}
-  def settings(opts \\ []) do
-    with {:ok, map} <- get(props(), opts),
-         do: {:ok, map |> Enum.reject(fn {_key, value} -> is_nil(value) end) |> Map.new()}
-  end
+  def settings(opts \\ []), do: Settings.settings(@table, opts)
 
   @doc group: "Settings"
   @doc """
@@ -243,76 +214,6 @@ defmodule ExPoser.Render do
 
   @doc false
   # The property table, for the test that checks its names against Poser's API.
-  @spec table() :: %{atom() => {String.t(), String.t(), atom()}}
+  @spec table() :: %{atom() => {String.t(), String.t(), Settings.kind()}}
   def table, do: @props
-
-  # Checks `key` and `value` and returns the setter's `{method, args}`.
-  # Raises `ArgumentError` for an unknown key or a value of the wrong shape.
-  defp check!(key, value) do
-    {_getter, setter, kind} = fetch_prop!(key)
-    {setter, encode!(kind, key, value)}
-  end
-
-  defp decode(key, value) do
-    case {elem(Map.fetch!(@props, key), 2), value} do
-      {:engine, code} -> Map.get(@engines, code, code)
-      {kind, list} when kind in [:color, :pair] and is_list(list) -> List.to_tuple(list)
-      _ -> value
-    end
-  end
-
-  defp encode!(:color, _key, {r, g, b}) when is_number(r) and is_number(g) and is_number(b),
-    do: [r * 1.0, g * 1.0, b * 1.0]
-
-  defp encode!(:engine, _key, code) when is_integer(code), do: [code]
-
-  defp encode!(:engine, _key, engine) when is_map_key(@engine_codes, engine),
-    do: [Map.fetch!(@engine_codes, engine)]
-
-  defp encode!(:int, _key, value) when is_integer(value), do: [value]
-
-  defp encode!(:pair, _key, {x, y}) when is_integer(x) and is_integer(y), do: [x, y]
-
-  defp encode!(:resolution, _key, n) when is_number(n), do: [n * 1.0]
-  defp encode!(:resolution, _key, {n, :inches}) when is_number(n), do: [n * 1.0, 0]
-  defp encode!(:resolution, _key, {n, :cm}) when is_number(n), do: [n * 1.0, 1]
-
-  defp encode!(:string, _key, value) when is_binary(value), do: [value]
-
-  defp encode!(kind, key, value), do: raise_bad!(kind, key, value)
-
-  defp fetch_prop!(key) do
-    case @props do
-      %{^key => prop} ->
-        prop
-
-      _ ->
-        raise ArgumentError,
-              "unknown render key #{inspect(key)}, expected one of #{inspect(props())}"
-    end
-  end
-
-  defp kind_label(:color), do: "{r, g, b} tuple of numbers"
-  defp kind_label(:engine), do: "renderer atom or integer code"
-  defp kind_label(:int), do: "integer"
-  defp kind_label(:pair), do: "{x, y} tuple of integers"
-  defp kind_label(:resolution), do: "number, {n, :inches} or {n, :cm}"
-  defp kind_label(:string), do: "string"
-
-  defp raise_bad!(kind, key, value) do
-    raise ArgumentError, "#{inspect(key)} takes a #{kind_label(kind)}, got #{inspect(value)}"
-  end
-
-  defp run_calls([], _opts), do: {:ok, :ok}
-
-  defp run_calls(calls, opts) do
-    batch =
-      Enum.reduce(calls, Batch.new(), fn {setter, args}, b ->
-        Batch.call(b, :scene, setter, args)
-      end)
-
-    with {:ok, _} <- Batch.run(batch, opts), do: {:ok, :ok}
-  end
-
-  defp run_opts(opts), do: Keyword.validate!(opts, [:server, :timeout])
 end
