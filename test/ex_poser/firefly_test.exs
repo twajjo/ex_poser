@@ -14,17 +14,19 @@ defmodule ExPoser.FireFlyTest do
     %{c: start_client(server.session)}
   end
 
-  test "an unknown enum code passes through", %{c: c} do
-    assert {:ok, :ok} = FireFly.set(:ray_accelerator, 9, server: c)
-    assert {:ok, 9} = FireFly.get(:ray_accelerator, server: c)
+  test "a non-binary path raises before any request", %{c: c} do
+    # hidden from the type checker, which would warn about a literal atom path
+    path = Enum.random([:final])
+    before = Client.request_count(server: c)
+    assert_raise ArgumentError, fn -> FireFly.save_preset(path, server: c) end
+    assert_raise ArgumentError, fn -> FireFly.load_preset(path, server: c) end
+    assert Client.request_count(server: c) == before
     assert_no_handles(c)
   end
 
-  test "a non-binary path raises before any request", %{c: c} do
-    before = Client.request_count(server: c)
-    assert_raise ArgumentError, fn -> FireFly.save_preset(:final, server: c) end
-    assert_raise ArgumentError, fn -> FireFly.load_preset(:final, server: c) end
-    assert Client.request_count(server: c) == before
+  test "an unknown enum code passes through", %{c: c} do
+    assert {:ok, :ok} = FireFly.set(:ray_accelerator, 9, server: c)
+    assert {:ok, 9} = FireFly.get(:ray_accelerator, server: c)
     assert_no_handles(c)
   end
 

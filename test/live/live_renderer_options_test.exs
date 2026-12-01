@@ -16,6 +16,23 @@ defmodule ExPoser.LiveRendererOptionsTest do
     %{c: start_client(ExPoser.Session.default_path())}
   end
 
+  test "a saved FireFly preset loads back", %{c: c} do
+    {:ok, temp} = Client.call("TempLocation", [], server: c)
+    path = temp <> "/ex_poser_live.prp"
+    IO.puts("preset path: #{inspect(path)}")
+    orig = FireFly.get!([:pixel_samples], server: c)
+
+    restoring(FireFly, c, orig, fn ->
+      :ok = FireFly.set!(:pixel_samples, orig.pixel_samples + 2, server: c)
+      :ok = FireFly.save_preset!(path, server: c)
+      :ok = FireFly.set!(:pixel_samples, orig.pixel_samples, server: c)
+      :ok = FireFly.load_preset!(path, server: c)
+      assert FireFly.get!(:pixel_samples, server: c) == orig.pixel_samples + 2
+    end)
+
+    assert_no_handles(c)
+  end
+
   test "FireFly options are set, read back and restored", %{c: c} do
     orig = FireFly.get!([:pixel_samples, :gamma], server: c)
 
@@ -32,16 +49,22 @@ defmodule ExPoser.LiveRendererOptionsTest do
     assert_no_handles(c)
   end
 
-  test "SuperFly options are set, read back and restored", %{c: c} do
-    orig = SuperFly.get!([:pixel_samples, :depth_of_field], server: c)
-    new = %{pixel_samples: orig.pixel_samples + 1, depth_of_field: 1 - orig.depth_of_field}
+  test "probes: hider, filter type, manual and devices, observed", %{c: c} do
+    IO.puts("probe 1: #{inspect(FireFly.get!([:hider, :filter_type], server: c))}")
+    IO.puts("probe 3: devices #{inspect(SuperFly.devices!(server: c))}")
 
-    restoring(SuperFly, c, orig, fn ->
-      :ok = SuperFly.set!(new, server: c)
-      assert SuperFly.get!([:pixel_samples, :depth_of_field], server: c) == new
+    orig = FireFly.settings!(server: c)
+
+    restoring(FireFly, c, orig, fn ->
+      :ok = FireFly.set!(:manual, 1 - orig.manual, server: c)
+      now = FireFly.settings!(server: c)
+      changed = for {k, v} <- orig, k != :manual, now[k] != v, do: {k, v, now[k]}
+      IO.puts("probe 2: manual #{orig.manual} -> #{now.manual} changed: #{inspect(changed)}")
     end)
 
-    assert SuperFly.get!([:pixel_samples, :depth_of_field], server: c) == orig
+    now = FireFly.settings!(server: c)
+    drift = for {k, v} <- orig, now[k] != v, do: {k, v, now[k]}
+    IO.puts("probe 2: drift after restore: #{inspect(drift)}")
     assert_no_handles(c)
   end
 
@@ -62,39 +85,16 @@ defmodule ExPoser.LiveRendererOptionsTest do
     assert_no_handles(c)
   end
 
-  test "a saved FireFly preset loads back", %{c: c} do
-    {:ok, temp} = Client.call("TempLocation", [], server: c)
-    path = temp <> "/ex_poser_live.prp"
-    IO.puts("preset path: #{inspect(path)}")
-    orig = FireFly.get!([:pixel_samples], server: c)
+  test "SuperFly options are set, read back and restored", %{c: c} do
+    orig = SuperFly.get!([:pixel_samples, :depth_of_field], server: c)
+    new = %{pixel_samples: orig.pixel_samples + 1, depth_of_field: 1 - orig.depth_of_field}
 
-    restoring(FireFly, c, orig, fn ->
-      :ok = FireFly.set!(:pixel_samples, orig.pixel_samples + 2, server: c)
-      :ok = FireFly.save_preset!(path, server: c)
-      :ok = FireFly.set!(:pixel_samples, orig.pixel_samples, server: c)
-      :ok = FireFly.load_preset!(path, server: c)
-      assert FireFly.get!(:pixel_samples, server: c) == orig.pixel_samples + 2
+    restoring(SuperFly, c, orig, fn ->
+      :ok = SuperFly.set!(new, server: c)
+      assert SuperFly.get!([:pixel_samples, :depth_of_field], server: c) == new
     end)
 
-    assert_no_handles(c)
-  end
-
-  test "probes: hider, filter type, manual and devices, observed", %{c: c} do
-    IO.puts("probe 1: #{inspect(FireFly.get!([:hider, :filter_type], server: c))}")
-    IO.puts("probe 3: devices #{inspect(SuperFly.devices!(server: c))}")
-
-    orig = FireFly.settings!(server: c)
-
-    restoring(FireFly, c, orig, fn ->
-      :ok = FireFly.set!(:manual, 1 - orig.manual, server: c)
-      now = FireFly.settings!(server: c)
-      changed = for {k, v} <- orig, k != :manual, now[k] != v, do: {k, v, now[k]}
-      IO.puts("probe 2: manual #{orig.manual} -> #{now.manual} changed: #{inspect(changed)}")
-    end)
-
-    now = FireFly.settings!(server: c)
-    drift = for {k, v} <- orig, now[k] != v, do: {k, v, now[k]}
-    IO.puts("probe 2: drift after restore: #{inspect(drift)}")
+    assert SuperFly.get!([:pixel_samples, :depth_of_field], server: c) == orig
     assert_no_handles(c)
   end
 
