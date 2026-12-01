@@ -23,9 +23,9 @@ defmodule ExPoser.SuperFly do
 
     * samples and bounces (`:pixel_samples`, `:max_bounces`, …) take an integer
     * `:depth_of_field`, `:motion_blur`, `:progressive_refinement`, the
-      caustics and the sample-all-lights pair are flags: they take `1` or `0`
-      and read back as `1` or `0`. Poser's docs call them booleans, but Poser
-      reads them as integers.
+      caustics and the sample-all-lights pair are flags: an integer, `1` on
+      and `0` off. Poser's docs call them booleans, but Poser reads them as
+      `1` or `0`.
     * `:clamp_direct_samples`, `:clamp_indirect_samples` and
       `:filter_glossy` take a number, sent as a float
     * `:device` takes a string, one of those `devices/1` lists
@@ -72,14 +72,15 @@ defmodule ExPoser.SuperFly do
 
   @doc group: "Devices"
   @doc """
-  The render devices SuperFly can use, such as `"CPU"` or `"CUDA"`, as
-  Poser lists them. Read only: choose one with `set(:device, name)`.
+  The render devices SuperFly can use, named as Poser lists them: the GPUs,
+  their `OptiX:` forms, the CPU and the multi-device choices. Read only: choose one with `set(:device, name)`.
   Options: `:server`, `:timeout`.
 
   ## Examples
 
       ExPoser.SuperFly.devices()
-      #=> {:ok, ["CPU"]}
+      #=> {:ok, ["NVIDIA GeForce GTX 1050 Ti", "OptiX:NVIDIA GeForce GTX 1050 Ti",
+      #=>        "Intel Core i7-6900K CPU @ 3.20GHz", "Multi Device", ...]}
   """
   @spec devices(keyword()) :: {:ok, [String.t()]} | {:error, Error.t()}
   def devices(opts \\ []) do
@@ -96,7 +97,7 @@ defmodule ExPoser.SuperFly do
   ## Examples
 
       ExPoser.SuperFly.devices!()
-      #=> ["CPU"]
+      #=> ["NVIDIA GeForce GTX 1050 Ti", "OptiX:NVIDIA GeForce GTX 1050 Ti", ...]
   """
   @spec devices!(keyword()) :: [String.t()]
   def devices!(opts \\ []), do: opts |> devices() |> Ref.unwrap!()
@@ -111,9 +112,9 @@ defmodule ExPoser.SuperFly do
   ## Examples
 
       ExPoser.SuperFly.get(:pixel_samples)
-      #=> {:ok, 10}
+      #=> {:ok, 4}
       ExPoser.SuperFly.get([:device, :depth_of_field])
-      #=> {:ok, %{device: "CPU", depth_of_field: 0}}
+      #=> {:ok, %{device: "Intel Core i7-6900K CPU @ 3.20GHz", depth_of_field: 0}}
   """
   @spec get(atom() | [atom()], keyword()) :: {:ok, term()} | {:error, Error.t()}
   def get(key_or_keys, opts \\ []), do: Settings.get(@table, key_or_keys, opts)
@@ -125,7 +126,7 @@ defmodule ExPoser.SuperFly do
   ## Examples
 
       ExPoser.SuperFly.get!(:pixel_samples)
-      #=> 10
+      #=> 4
   """
   @spec get!(atom() | [atom()], keyword()) :: term()
   def get!(key_or_keys, opts \\ []), do: key_or_keys |> get(opts) |> Ref.unwrap!()
@@ -166,7 +167,7 @@ defmodule ExPoser.SuperFly do
 
       ExPoser.SuperFly.set(%{pixel_samples: 20}, timeout: 5_000)
       #=> {:ok, :ok}
-      ExPoser.SuperFly.set(:device, "CUDA")
+      ExPoser.SuperFly.set(:device, "OptiX:NVIDIA GeForce GTX 1050 Ti")
       #=> {:ok, :ok}
   """
   @spec set(map(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
@@ -234,7 +235,7 @@ defmodule ExPoser.SuperFly do
   ## Examples
 
       ExPoser.SuperFly.settings()
-      #=> {:ok, %{pixel_samples: 10, device: "CPU", ...}}
+      #=> {:ok, %{pixel_samples: 4, device: "Intel Core i7-6900K CPU @ 3.20GHz", ...}}
   """
   @spec settings(keyword()) :: {:ok, %{atom() => term()}} | {:error, Error.t()}
   def settings(opts \\ []), do: Settings.settings(@table, opts)
