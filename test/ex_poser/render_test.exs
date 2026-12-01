@@ -3,13 +3,23 @@ defmodule ExPoser.RenderTest do
 
   import PoserTest.ClientCase
 
-  alias ExPoser.{Batch, Client, Render}
+  alias ExPoser.{Batch, Client, Error, Render}
 
   doctest ExPoser.Render
 
   setup do
     server = start_standalone()
     %{c: start_client(server.session)}
+  end
+
+  test "an old add-on gives the redeploy error" do
+    assert {:error, %Error{kind: :bad_request, message: message}} =
+             Render.old_bridge_error({:error, %Error{kind: :bad_request, message: "x"}})
+
+    assert message =~ "redeploy"
+    assert Render.old_bridge_error({:ok, 1}) == {:ok, 1}
+    python = {:error, %Error{kind: :python, class: "OSError"}}
+    assert Render.old_bridge_error(python) == python
   end
 
   test "an unknown engine code passes through", %{c: c} do
@@ -25,11 +35,34 @@ defmodule ExPoser.RenderTest do
     assert_no_handles(c)
   end
 
+  test "bang forms for the render folder", %{c: c} do
+    folder = Render.cache_location!(server: c)
+    File.write!(Path.join(folder, "a.txt"), "abc")
+    assert [%{name: "a.txt"}] = Render.files!(server: c)
+    assert Render.read_file!("a.txt", server: c) == "abc"
+    assert_raise ExPoser.Error, fn -> Render.read_file!("../x", server: c) end
+  end
+
+  test "cache_location is Poser's render folder", %{c: c} do
+    assert {:ok, folder} = Render.cache_location(server: c)
+    assert File.dir?(folder)
+    assert Path.basename(folder) =~ "ex_poser_fake_render_"
+  end
+
   test "empty map and empty list send nothing", %{c: c} do
     before = Client.request_count(server: c)
     assert {:ok, :ok} = Render.set(%{}, server: c)
     assert {:ok, %{}} = Render.get([], server: c)
     assert Client.request_count(server: c) == before
+    assert_no_handles(c)
+  end
+
+  test "files lists the render folder", %{c: c} do
+    assert {:ok, []} = Render.files(server: c)
+    assert scene_render(c) == [0]
+    assert {:ok, [%{name: name, size: size, mtime: %DateTime{}}]} = Render.files(server: c)
+    assert name =~ ~r/\.exr$/
+    assert size == byte_size(File.read!(Path.join(Render.cache_location!(server: c), name)))
     assert_no_handles(c)
   end
 
@@ -80,6 +113,31 @@ defmodule ExPoser.RenderTest do
       assert getter in methods
       assert setter in methods
     end
+  end
+
+  test "read_file reads in chunks", %{c: c} do
+    folder = Render.cache_location!(server: c)
+
+    for {name, content} <- [{"six.txt", "abcdef"}, {"seven.txt", "abcdefg"}] do
+      File.write!(Path.join(folder, name), content)
+      assert {:ok, ^content} = Render.read_file(name, chunk: 3, server: c)
+    end
+
+    assert_raise ArgumentError, fn -> Render.read_file("six.txt", chunk: 0, server: c) end
+  end
+
+  test "read_file refuses a path outside the render folder", %{c: c} do
+    assert {:error, %Error{kind: :python, class: "PermissionError"}} =
+             Render.read_file("../x", server: c)
+  end
+
+  test "read_file returns the whole file", %{c: c} do
+    assert scene_render(c) == [0]
+    folder = Render.cache_location!(server: c)
+    [%{name: name}] = Render.files!(server: c)
+    assert {:ok, bytes} = Render.read_file(name, server: c)
+    assert bytes == File.read!(Path.join(folder, name))
+    assert {:ok, ^bytes} = Render.read_file(Path.join(folder, name), server: c)
   end
 
   test "set round-trips each kind", %{c: c} do
@@ -142,5 +200,9 @@ defmodule ExPoser.RenderTest do
 
   defp fake_none_getters(c, on) do
     Batch.new() |> Batch.call(:scene, "SetFakeNoneGetters", [on]) |> Batch.run!(server: c)
+  end
+
+  defp scene_render(c) do
+    Batch.new() |> Batch.call(:scene, "Render") |> Batch.run!(server: c)
   end
 end

@@ -83,6 +83,13 @@ defmodule ExPoser.Client do
     do: request({:invoke, h, method, args, kw(opts)}, opts)
 
   @doc """
+  Lists the files directly in Poser's render folder as `{name, size, mtime}`
+  tuples, sorted by name (`mtime` in Unix seconds). `ExPoser.Render.files/1`
+  is the friendlier form.
+  """
+  def list_render_files(opts \\ []), do: request(:list_render_files, opts)
+
+  @doc """
   Round trip answered by the add-on's network thread, never queued behind
   Poser's main thread. Returns the round-trip time in microseconds.
   """
@@ -91,6 +98,14 @@ defmodule ExPoser.Client do
   @doc "Dev mode only: calls `module.function(*args)` in Poser's Python."
   def raw(module, function, args \\ [], opts \\ []),
     do: request({:raw, module, function, args}, opts)
+
+  @doc """
+  Reads up to `length` bytes from `offset` of a file in Poser's render folder,
+  as `{bytes, file_size}`. `name` is a file name or a full path in that folder.
+  `ExPoser.Render.read_file/2` reads a whole file.
+  """
+  def read_render_file(name, offset, length, opts \\ []),
+    do: request({:read_render_file, name, offset, length}, opts)
 
   @doc "Releases handles on the Poser side. Returns how many were still held."
   def release(handles, opts \\ []), do: request({:release, List.wrap(handles)}, opts)

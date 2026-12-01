@@ -29,6 +29,10 @@ defmodule ExPoser.Client.Wire do
 
   def frame(:ping, id), do: {:ping, id}
   def frame(:stats, id), do: {:S, id}
+  def frame(:list_render_files, id), do: {:L, id}
+
+  def frame({:read_render_file, name, offset, length}, id),
+    do: {:F, id, name, offset, length}
 
   defp batch_op({:call, name, args}), do: batch_op({:call, name, args, []})
   defp batch_op({:call, name, args, kw}), do: {:C, name, Codec.to_wire(args), kw_map(kw)}
