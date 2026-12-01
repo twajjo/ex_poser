@@ -8,7 +8,15 @@ defmodule ExPoser.Settings do
 
   alias ExPoser.{Batch, Const, Error, Ref}
 
-  @type kind :: :int | :string | :color | :pair | :resolution | {:enum, atom()}
+  @type kind ::
+          :int
+          | :float
+          | :string
+          | :int_or_string
+          | :color
+          | :pair
+          | :resolution
+          | {:enum, atom()}
   @type table :: %{
           target: Ref.ref(),
           label: String.t(),
@@ -84,7 +92,12 @@ defmodule ExPoser.Settings do
       else: raise_bad!(kind, key, value)
   end
 
+  defp encode!(:float, _key, value) when is_number(value), do: [value * 1.0]
+
   defp encode!(:int, _key, value) when is_integer(value), do: [value]
+
+  defp encode!(:int_or_string, _key, value) when is_integer(value) or is_binary(value),
+    do: [value]
 
   defp encode!(:pair, _key, {x, y}) when is_integer(x) and is_integer(y), do: [x, y]
 
@@ -114,7 +127,9 @@ defmodule ExPoser.Settings do
 
   defp kind_label(:color), do: "{r, g, b} tuple of numbers"
   defp kind_label({:enum, group}), do: "Const.#{group} atom or integer code"
+  defp kind_label(:float), do: "number"
   defp kind_label(:int), do: "integer"
+  defp kind_label(:int_or_string), do: "integer or string"
   defp kind_label(:pair), do: "{x, y} tuple of integers"
   defp kind_label(:resolution), do: "number, {n, :inches} or {n, :cm}"
   defp kind_label(:string), do: "string"
