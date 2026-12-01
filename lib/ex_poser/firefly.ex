@@ -31,6 +31,10 @@ defmodule ExPoser.FireFly do
 
   A code ExPoser doesn't know reads back as an integer.
 
+  `:texture_cache_size` is set-only: Poser's `TextureCacheSize()` getter
+  fails, so `get/2` raises `ArgumentError` for it before any request, and
+  `settings/1` leaves it out. `set` sends it like any other key.
+
   `save_preset/2` and `load_preset/2` write and read Poser's own `.prp`
   render preset files, as the Render Settings dialog does.
 
@@ -75,7 +79,8 @@ defmodule ExPoser.FireFly do
     smooth_polys: {"SmoothPolys", "SetSmoothPolys", :int},
     texture_cache_compression:
       {"TextureCacheCompression", "SetTextureCacheCompression", {:enum, :texture_compressor_code}},
-    texture_cache_size: {"TextureCacheSize", "SetTextureCacheSize", :int},
+    # set-only: TextureCacheSize() fails in Poser (3c-2 findings)
+    texture_cache_size: {nil, "SetTextureCacheSize", :int},
     texture_filtering: {"TextureFiltering", "SetTextureFiltering", :int},
     tone_exposure: {"ToneExposure", "SetToneExposure", :float},
     tone_gain: {"ToneGain", "SetToneGain", :float},
@@ -95,8 +100,8 @@ defmodule ExPoser.FireFly do
   @doc """
   Reads one FireFly option (an atom from `props/0`) or several (a list of
   them, which gives a map from each key to its value), in one batch.
-  Options: `:server`, `:timeout`. An unknown key or option raises
-  `ArgumentError` before any request.
+  Options: `:server`, `:timeout`. An unknown key or option, or the set-only
+  `:texture_cache_size`, raises `ArgumentError` before any request.
 
   ## Examples
 
@@ -270,7 +275,8 @@ defmodule ExPoser.FireFly do
   @doc group: "Settings"
   @doc """
   Reads every FireFly option in one batch, as a map from each key in
-  `props/0` to its value. An option Poser reads as `None` is left out, so
+  `props/0` to its value, apart from the set-only `:texture_cache_size`.
+  An option Poser reads as `None` is left out, so
   the map can be given back to `set/1` unchanged. Options: `:server`,
   `:timeout`.
 
@@ -297,7 +303,7 @@ defmodule ExPoser.FireFly do
 
   @doc false
   # The option table, for the test that checks its names against Poser's API.
-  @spec table() :: %{atom() => {String.t(), String.t(), Settings.kind()}}
+  @spec table() :: %{atom() => {String.t() | nil, String.t(), Settings.kind()}}
   def table, do: @props
 
   # Calls LoadPreset or SavePreset with `path`, after checking it and `opts`.

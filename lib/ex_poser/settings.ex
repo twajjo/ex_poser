@@ -1,10 +1,12 @@
 defmodule ExPoser.Settings do
   @moduledoc false
-  # The shared, table-driven core behind ExPoser.Render: key lookup, value
-  # checks, encoding, batching and decoding of getter/setter pairs on one
-  # target ref. A table is %{target: ref, label: name, props: %{key => {getter,
-  # setter, kind}}}. Keys and values are checked before any request, `set`
-  # sends its keys in sorted order, and `settings` leaves out nil values.
+  # The shared, table-driven core behind ExPoser.Render, ExPoser.FireFly and
+  # ExPoser.SuperFly: key lookup, value checks, encoding, batching and decoding
+  # of getter/setter pairs on one target ref. A table is %{target: ref, label:
+  # name, props: %{key => {getter, setter, kind}}}. Keys and values are checked
+  # before any request, `set` sends its keys in sorted order, and `settings`
+  # leaves out nil values. A key whose getter is nil is set-only (Poser can't
+  # read it): `get` raises for it before any request, and `settings` skips it.
 
   alias ExPoser.{Batch, Const, Error, Ref}
 
@@ -20,7 +22,7 @@ defmodule ExPoser.Settings do
   @type table :: %{
           target: Ref.ref(),
           label: String.t(),
-          props: %{atom() => {String.t(), String.t(), kind()}}
+          props: %{atom() => {String.t() | nil, String.t(), kind()}}
         }
 
   @doc false
@@ -31,7 +33,7 @@ defmodule ExPoser.Settings do
   end
 
   def get(table, keys, opts) when is_list(keys) do
-    getters = Enum.map(keys, &elem(fetch_prop!(table, &1), 0))
+    getters = Enum.map(keys, &fetch_getter!(table, &1))
     opts = run_opts(opts)
     batch = Enum.reduce(getters, Batch.new(), &Batch.call(&2, table.target, &1))
 
@@ -62,7 +64,9 @@ defmodule ExPoser.Settings do
   @doc false
   @spec settings(table(), keyword()) :: {:ok, %{atom() => term()}} | {:error, Error.t()}
   def settings(table, opts) do
-    with {:ok, map} <- get(table, props(table), opts),
+    readable = for key <- props(table), elem(table.props[key], 0), do: key
+
+    with {:ok, map} <- get(table, readable, opts),
          do: {:ok, map |> Enum.reject(fn {_key, value} -> is_nil(value) end) |> Map.new()}
   end
 
@@ -113,6 +117,17 @@ defmodule ExPoser.Settings do
   defp enum_atoms(group), do: Map.new(enum_keys(group), &{apply(Const, group, [&1]), &1})
 
   defp enum_keys(group), do: apply(Const, :"#{group}_keys", [])
+
+  defp fetch_getter!(table, key) do
+    case fetch_prop!(table, key) do
+      {nil, _setter, _kind} ->
+        raise ArgumentError,
+              "#{table.label} key #{inspect(key)} is set-only: Poser can't read it back"
+
+      {getter, _setter, _kind} ->
+        getter
+    end
+  end
 
   defp fetch_prop!(table, key) do
     case table.props do
