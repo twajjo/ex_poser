@@ -6,6 +6,8 @@ import fake_poser
 
 API = os.path.join(os.path.dirname(__file__), "..", "..", "priv", "poser_api.json")
 NOT_KEYS = {"Devices", "ExtraOutput", "LoadPreset", "SavePreset"}
+# Getters that fail in Poser, so the fake fails too (3c-2 findings).
+UNREADABLE = {"TextureCacheSize"}
 SAMPLE = {"IntType": 5, "FloatType": 1.5, "BoolType": 1, "StringType": "x"}
 
 
@@ -54,8 +56,15 @@ class FakeOptionsTest(unittest.TestCase):
     def test_round_trip(self):
         for obj, class_name in ((self.ff, "TempestOptionsType"), (self.sf, "SuperFlyOptionsType")):
             for getter, kind in _getters(class_name).items():
+                if getter in UNREADABLE:
+                    continue
                 getattr(obj, "Set" + getter)(SAMPLE[kind])
                 self.assertEqual(getattr(obj, getter)(), SAMPLE[kind], getter)
+
+    def test_texture_cache_size_is_unreadable(self):
+        self.ff.SetTextureCacheSize(1024)
+        self.assertRaises(SystemError, self.ff.TextureCacheSize)
+        self.assertEqual(self.ff.FakeTextureCacheSize(), 1024)
 
     def test_type_errors(self):
         for call in (lambda: self.ff.SetPixelSamples(True), lambda: self.ff.SetPixelSamples(1.5),

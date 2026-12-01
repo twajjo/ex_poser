@@ -62,6 +62,10 @@ class TempestOptionsType(_Options):
         _Options.__init__(self)
         self._presets = {}
 
+    def FakeTextureCacheSize(self):
+        """Fake only: the value SetTextureCacheSize stored, which Poser can't read back."""
+        return self._values["TextureCacheSize"]
+
     def LoadPreset(self, path):
         _check_str("LoadPreset", path)
         if path not in self._presets:
@@ -71,6 +75,11 @@ class TempestOptionsType(_Options):
     def SavePreset(self, path):
         _check_str("SavePreset", path)
         self._presets[path] = copy.deepcopy(self._values)
+
+    def TextureCacheSize(self):
+        # Fails in Poser, always (3c-2 findings, probes 4 and 5).
+        raise SystemError("<built-in method TextureCacheSize of poser.TempestOptionsType "
+                          "object> returned NULL without setting an error")
 
 
 class SuperFlyOptionsType(_Options):
@@ -103,7 +112,8 @@ def _check_str(name, value):
 
 def _install(cls):
     for name, (kind, _default) in cls._table.items():
-        setattr(cls, name, _make_getter(name))
+        if name not in cls.__dict__:  # a class may define its own getter
+            setattr(cls, name, _make_getter(name))
         setattr(cls, "Set" + name, _make_setter(name, kind))
 
 

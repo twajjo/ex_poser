@@ -3,7 +3,7 @@ defmodule ExPoser.FireFlyTest do
 
   import PoserTest.ClientCase
 
-  alias ExPoser.{Client, FireFly}
+  alias ExPoser.{Batch, Client, FireFly}
 
   doctest ExPoser.FireFly
 
@@ -92,7 +92,7 @@ defmodule ExPoser.FireFlyTest do
     assert FireFly.props() == Enum.sort(FireFly.props())
 
     for {_key, {getter, setter, _kind}} <- FireFly.table() do
-      assert getter in methods
+      assert is_nil(getter) or getter in methods
       assert setter in methods
     end
   end
@@ -123,7 +123,7 @@ defmodule ExPoser.FireFlyTest do
     assert_no_handles(c)
   end
 
-  test "settings reads all 44 keys in one request", %{c: c} do
+  test "settings reads all 43 readable keys in one request", %{c: c} do
     before = Client.request_count(server: c)
     FireFly.get!(:pixel_samples, server: c)
     one_get = Client.request_count(server: c) - before
@@ -131,8 +131,8 @@ defmodule ExPoser.FireFlyTest do
     before = Client.request_count(server: c)
     assert {:ok, settings} = FireFly.settings(server: c)
     assert Client.request_count(server: c) - before == one_get
-    assert settings |> Map.keys() |> Enum.sort() == FireFly.props()
-    assert map_size(settings) == 44
+    assert settings |> Map.keys() |> Enum.sort() == FireFly.props() -- [:texture_cache_size]
+    assert map_size(settings) == 43
     assert_no_handles(c)
   end
 
@@ -140,6 +140,26 @@ defmodule ExPoser.FireFlyTest do
     first = FireFly.settings!(server: c)
     assert FireFly.set!(first, server: c) == :ok
     assert FireFly.settings!(server: c) == first
+    assert_no_handles(c)
+  end
+
+  test "texture_cache_size is set-only", %{c: c} do
+    assert {:ok, :ok} = FireFly.set(:texture_cache_size, 1024, server: c)
+
+    assert Batch.new() |> Batch.call(:firefly, "FakeTextureCacheSize") |> Batch.run!(server: c) ==
+             [1024]
+
+    before = Client.request_count(server: c)
+
+    assert_raise ArgumentError, ~r/set-only/, fn ->
+      FireFly.get(:texture_cache_size, server: c)
+    end
+
+    assert_raise ArgumentError, fn ->
+      FireFly.get([:pixel_samples, :texture_cache_size], server: c)
+    end
+
+    assert Client.request_count(server: c) == before
     assert_no_handles(c)
   end
 
