@@ -96,3 +96,96 @@ ExPoser.Render.get(:resolution)
 
 That is 72 / 2.54. A value read with `get` or `settings` is a plain number,
 and the live tests found that it sets back unchanged.
+
+## Renderer options
+
+Each renderer has its own options, apart from the scene's render settings:
+FireFly's pixel samples, ray depth, global illumination and tone mapping,
+and SuperFly's samples, bounces, caustics and render device.
+`ExPoser.FireFly` and `ExPoser.SuperFly` work like `ExPoser.Render`: atom
+keys, `get`, `set` and `settings`, one batch per call, and values checked
+before anything is sent. The options belong to the scene's current options
+object for that renderer, which each request looks up afresh, so there is
+still no struct and no handle.
+
+```elixir
+ExPoser.FireFly.get([:pixel_samples, :gamma])
+#=> {:ok, %{pixel_samples: 3, gamma: 2.200000047683716}}
+
+ExPoser.FireFly.set(%{pixel_samples: 6, ray_accelerator: :embree})
+#=> {:ok, :ok}
+
+ExPoser.SuperFly.set(%{pixel_samples: 20, depth_of_field: 1})
+#=> {:ok, :ok}
+```
+
+What each kind of key takes:
+
+| Kind | Keys (examples) | Value |
+|---|---|---|
+| Counts and flags | FireFly `:pixel_samples`, `:use_gi`; SuperFly `:max_bounces` | an integer |
+| SuperFly flags | `:depth_of_field`, `:motion_blur`, `:progressive_refinement`, the caustics and the sample-all-lights pair | `1` on, `0` off |
+| Fractions | FireFly `:gamma`, `:gi_intensity`; SuperFly `:filter_glossy` | a number, sent as a float |
+| Constants | FireFly `:ray_accelerator`, `:texture_cache_compression` | an atom (`:embree`, `:zip`, …) or an integer code |
+| `:hider` (FireFly) | | an integer or a string, as Poser gives it |
+| `:device` (SuperFly) | | a string, one of `ExPoser.SuperFly.devices/1` |
+
+Poser's documentation calls the SuperFly flags booleans, but Poser reads
+them as `1` and `0`, so ExPoser does too: `true` raises `ArgumentError`.
+FireFly's fractions are single precision inside Poser, so `2.2` reads back
+as `2.200000047683716`. A value read back sets back unchanged.
+
+`:texture_cache_size` is set-only. Poser's `TextureCacheSize()` getter
+fails every time, so `ExPoser.FireFly.get/2` raises `ArgumentError` for it
+before any request, and `settings` leaves it out. `set` sends it as usual:
+
+```elixir
+ExPoser.FireFly.set(:texture_cache_size, 1024)
+#=> {:ok, :ok}
+```
+
+### Options as presets
+
+`settings/1` on each module reads every option as a plain map that `set/1`
+takes back, as `ExPoser.Render.settings/1` does. Keeping and choosing the
+maps (a quick draft, a final render) is up to the application. A full
+preset is the scene's render settings plus the options of the renderer it
+uses:
+
+```elixir
+draft = %{
+  render: ExPoser.Render.settings!(),
+  firefly: ExPoser.FireFly.settings!()
+}
+
+# later:
+ExPoser.Render.set!(Map.delete(draft.render, :background_movie))
+ExPoser.FireFly.set!(draft.firefly)
+```
+
+FireFly also has Poser's own `.prp` preset files, the ones the Render
+Settings dialog saves. The path is on the machine Poser runs on:
+
+```elixir
+ExPoser.FireFly.save_preset("C:/Presets/final.prp")
+#=> {:ok, :ok}
+ExPoser.FireFly.load_preset("C:/Presets/final.prp")
+#=> {:ok, :ok}
+```
+
+### Render devices
+
+`ExPoser.SuperFly.devices/1` lists the devices SuperFly can render on, as
+Poser names them. Choose one by setting `:device` to one of the names:
+
+```elixir
+ExPoser.SuperFly.devices()
+#=> {:ok, ["NVIDIA GeForce GTX 1050 Ti", "OptiX:NVIDIA GeForce GTX 1050 Ti",
+#=>        "Intel Core i7-6900K CPU @ 3.20GHz", "Multi Device", ...]}
+
+ExPoser.SuperFly.set(:device, "OptiX:NVIDIA GeForce GTX 1050 Ti")
+#=> {:ok, :ok}
+```
+
+A `set` that Poser rejects part-way stops the batch, as for render
+settings: see [When a setter fails](#when-a-setter-fails).

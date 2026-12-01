@@ -2,7 +2,8 @@ defmodule ExPoser.FireFly do
   @moduledoc """
   The FireFly renderer's options: pixel samples, ray depth, global
   illumination, tone mapping, texture cache and the other settings on
-  Poser's `TempestOptionsType`.
+  Poser's `TempestOptionsType`. [Rendering](rendering.md#renderer-options)
+  explains the options, presets and what Poser does with them.
 
   There is no struct and no handle. The options belong to the scene's
   current FireFly options object, which every request looks up afresh. Each
