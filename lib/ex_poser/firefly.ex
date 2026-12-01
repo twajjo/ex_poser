@@ -109,7 +109,7 @@ defmodule ExPoser.FireFly do
       ExPoser.FireFly.get(:pixel_samples)
       #=> {:ok, 3}
       ExPoser.FireFly.get([:gamma, :ray_accelerator])
-      #=> {:ok, %{gamma: 2.2, ray_accelerator: :default}}
+      #=> {:ok, %{gamma: 2.200000047683716, ray_accelerator: :default}}
   """
   @spec get(atom() | [atom()], keyword()) :: {:ok, term()} | {:error, Error.t()}
   def get(key_or_keys, opts \\ []), do: Settings.get(@table, key_or_keys, opts)
@@ -284,7 +284,7 @@ defmodule ExPoser.FireFly do
   ## Examples
 
       ExPoser.FireFly.settings()
-      #=> {:ok, %{pixel_samples: 3, gamma: 2.2, ...}}
+      #=> {:ok, %{pixel_samples: 3, gamma: 2.200000047683716, ...}}
   """
   @spec settings(keyword()) :: {:ok, %{atom() => term()}} | {:error, Error.t()}
   def settings(opts \\ []), do: Settings.settings(@table, opts)

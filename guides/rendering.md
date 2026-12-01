@@ -124,7 +124,7 @@ What each kind of key takes:
 | Kind | Keys (examples) | Value |
 |---|---|---|
 | Counts and flags | FireFly `:pixel_samples`, `:use_gi`; SuperFly `:max_bounces` | an integer |
-| SuperFly flags | `:depth_of_field`, `:motion_blur`, `:progressive_refinement`, the caustics and the sample-all-lights pair | `1` on, `0` off |
+| SuperFly flags | `:depth_of_field`, `:motion_blur`, `:progressive_refinement`, the caustics and the sample-all-lights pair | an integer, `1` on and `0` off |
 | Fractions | FireFly `:gamma`, `:gi_intensity`; SuperFly `:filter_glossy` | a number, sent as a float |
 | Constants | FireFly `:ray_accelerator`, `:texture_cache_compression` | an atom (`:embree`, `:zip`, …) or an integer code |
 | `:hider` (FireFly) | | an integer or a string, as Poser gives it |
