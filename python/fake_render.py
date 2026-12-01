@@ -1,10 +1,23 @@
-"""Fake Poser render settings: the scene's render getter/setter pairs.
+"""Fake Poser render settings: the scene's render getter/setter pairs, Render()
+and SaveImage().
 
 SceneType mixes in RenderSettings, so the handle table and the strict policy
 see these methods on SceneType, as they would inside Poser.
+
+render_folder() stands in for Poser's render folder (RenderCacheLocation()):
+one temporary folder per process, made on first use and removed at exit.
 """
 
+import atexit
+import os
+import shutil
+import tempfile
+import time
+
 import fake_options
+
+IMAGE_FORMATS = ("bmp", "jpg", "pct", "png", "tif")
+_folder = None
 
 
 class RenderSettings(object):
@@ -26,6 +39,10 @@ class RenderSettings(object):
     def CurrentSuperFlyOptions(self):
         return self._superfly_options
 
+    def FakeLastSaveImage(self):
+        """Fake only: the (format, path, compression) of the last SaveImage, or None."""
+        return self._fake_last_save_image
+
     def FakeResolutionUnit(self):
         """Fake only: the unit SetResolution last stored (0 inches, 1 cm)."""
         return self._render["resolution_unit"]
@@ -44,6 +61,12 @@ class RenderSettings(object):
 
     def OutputRes(self):
         return self._render["output_res"]
+
+    def Render(self):
+        """Write SetFakeRenderFiles(n) EXR files (default 1) named by the second, as Poser does."""
+        for _ in range(self._fake_render_files):
+            _write_render(self._render["output_res"])
+        return 0
 
     def RenderAntiAliased(self):
         return self._render["anti_aliased"]
@@ -84,6 +107,17 @@ class RenderSettings(object):
     def ResolutionScale(self):
         return self._render["resolution_scale"]
 
+    def SaveImage(self, format, path, compression=0):
+        if not isinstance(format, str) or not isinstance(path, str):
+            raise TypeError("SaveImage takes a format string and a path string")
+        if not isinstance(compression, int):
+            raise TypeError("SaveImage takes an integer compression")
+        if format not in IMAGE_FORMATS:
+            raise ValueError("unknown image format: %r" % (format,))
+        with open(path, "wb") as f:
+            f.write(("fake %s image" % format).encode("ascii"))
+        self._fake_last_save_image = (format, path, compression)
+
     def SetBackgroundColor(self, r, g, b):
         self._set_color("background_color", r, g, b)
 
@@ -99,6 +133,12 @@ class RenderSettings(object):
     def SetFakeNoneGetters(self, on):
         """Fake only: make the three getters documented as NoneType return None."""
         self._fake_none_getters = bool(on)
+
+    def SetFakeRenderFiles(self, n):
+        """Fake only: how many files the next Render() calls write (0 = none)."""
+        if not isinstance(n, int) or n < 0:
+            raise TypeError("SetFakeRenderFiles takes a whole number >= 0")
+        self._fake_render_files = n
 
     def SetForegroundColor(self, r, g, b):
         self._set_color("foreground_color", r, g, b)
@@ -165,7 +205,9 @@ class RenderSettings(object):
 
     def _init_render_settings(self):
         grey = (0.5, 0.5, 0.5)
+        self._fake_last_save_image = None
         self._fake_none_getters = False
+        self._fake_render_files = 1
         self._firefly_options = fake_options.TempestOptionsType()
         self._superfly_options = fake_options.SuperFlyOptionsType()
         self._render = {
@@ -202,5 +244,33 @@ class RenderSettings(object):
         self._render[key] = value
 
 
+def remove_render_folder():
+    """Remove the render folder, if one was made. For exits that skip atexit (os._exit)."""
+    global _folder
+    if _folder is not None:
+        shutil.rmtree(_folder, True)
+        _folder = None
+
+
+def render_folder():
+    """The fake render folder: made on first use, removed when the process exits."""
+    global _folder
+    if _folder is None:
+        _folder = tempfile.mkdtemp(prefix="ex_poser_fake_render_")
+        atexit.register(remove_render_folder)
+    return _folder
+
+
 def _is_number(value):
     return isinstance(value, (int, float))
+
+
+def _write_render(output_res):
+    """Write one EXR named by the current second; if that name is taken, wait for the next."""
+    while True:
+        path = os.path.join(render_folder(), time.strftime("%Y-%m-%d_%Hh%Mm%Ss.exr"))
+        if not os.path.exists(path):
+            break
+        time.sleep(1.01 - time.time() % 1)
+    with open(path, "wb") as f:
+        f.write(("fake exr %dx%d" % output_res).encode("ascii"))

@@ -18,6 +18,7 @@ import threading
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import fake_poser  # noqa: E402
+import fake_render  # noqa: E402
 from ex_poser_bridge import net  # noqa: E402
 from ex_poser_bridge.policy import Policy  # noqa: E402
 from ex_poser_bridge.server import PROTOCOL, Server  # noqa: E402
@@ -42,6 +43,7 @@ def main():
     if opts.exit_on_stdin_eof:
         def watch_stdin():
             sys.stdin.read()
+            fake_render.remove_render_folder()  # os._exit skips atexit
             os._exit(0)
         threading.Thread(target=watch_stdin, daemon=True).start()
 

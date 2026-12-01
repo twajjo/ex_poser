@@ -495,9 +495,12 @@ def install():
         state["scene"] = SceneType()
         mod.on_new_scene()
 
+    def RenderCacheLocation():
+        return fake_render.render_folder()
+
     mod.Scene, mod.AppVersion, mod.Sleep = Scene, AppVersion, Sleep
     mod.SleepThenScene, mod.Cyclic, mod.NewScene = SleepThenScene, Cyclic, NewScene
-    mod.FirstLink = FirstLink
+    mod.FirstLink, mod.RenderCacheLocation = FirstLink, RenderCacheLocation
     mod.on_new_scene = lambda: None
     mod.error = error
     mod.SceneType, mod.FigureType, mod.ActorType, mod.ParmType, mod.GeomType = (
