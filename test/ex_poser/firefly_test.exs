@@ -7,6 +7,8 @@ defmodule ExPoser.FireFlyTest do
 
   doctest ExPoser.FireFly
 
+  @preset "C:/presets/final.prp"
+
   setup do
     server = start_standalone()
     %{c: start_client(server.session)}
@@ -18,11 +20,22 @@ defmodule ExPoser.FireFlyTest do
     assert_no_handles(c)
   end
 
+  test "a non-binary path raises before any request", %{c: c} do
+    before = Client.request_count(server: c)
+    assert_raise ArgumentError, fn -> FireFly.save_preset(:final, server: c) end
+    assert_raise ArgumentError, fn -> FireFly.load_preset(:final, server: c) end
+    assert Client.request_count(server: c) == before
+    assert_no_handles(c)
+  end
+
   test "bang forms", %{c: c} do
     assert FireFly.get!(:pixel_samples, server: c) == 3
     assert FireFly.set!(:pixel_samples, 4, server: c) == :ok
     assert FireFly.set!(%{pixel_samples: 5}, server: c) == :ok
     assert FireFly.settings!(server: c).pixel_samples == 5
+    assert FireFly.save_preset!(@preset, server: c) == :ok
+    assert FireFly.load_preset!(@preset, server: c) == :ok
+    assert_raise ExPoser.Error, fn -> FireFly.load_preset!("C:/presets/none.prp", server: c) end
     assert_no_handles(c)
   end
 
@@ -62,6 +75,11 @@ defmodule ExPoser.FireFlyTest do
     assert_no_handles(c)
   end
 
+  test "load_preset of an unknown path is an error", %{c: c} do
+    assert {:error, %ExPoser.Error{}} = FireFly.load_preset("C:/presets/none.prp", server: c)
+    assert_no_handles(c)
+  end
+
   test "props table names exist in priv/poser_api.json" do
     methods =
       "priv/poser_api.json"
@@ -77,6 +95,15 @@ defmodule ExPoser.FireFlyTest do
       assert getter in methods
       assert setter in methods
     end
+  end
+
+  test "save then load restores the options", %{c: c} do
+    assert {:ok, :ok} = FireFly.set(:pixel_samples, 6, server: c)
+    assert {:ok, :ok} = FireFly.save_preset(@preset, server: c)
+    assert {:ok, :ok} = FireFly.set(:pixel_samples, 2, server: c)
+    assert {:ok, :ok} = FireFly.load_preset(@preset, server: c)
+    assert {:ok, 6} = FireFly.get(:pixel_samples, server: c)
+    assert_no_handles(c)
   end
 
   test "set round-trips each kind", %{c: c} do

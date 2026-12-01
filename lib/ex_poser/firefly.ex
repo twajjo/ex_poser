@@ -31,11 +31,14 @@ defmodule ExPoser.FireFly do
 
   A code ExPoser doesn't know reads back as an integer.
 
+  `save_preset/2` and `load_preset/2` write and read Poser's own `.prp`
+  render preset files, as the Render Settings dialog does.
+
       iex> :pixel_samples in ExPoser.FireFly.props()
       true
   """
 
-  alias ExPoser.{Error, Ref, Settings}
+  alias ExPoser.{Batch, Error, Ref, Settings}
 
   # key => {getter, setter, kind}
   @props %{
@@ -117,6 +120,33 @@ defmodule ExPoser.FireFly do
   @spec get!(atom() | [atom()], keyword()) :: term()
   def get!(key_or_keys, opts \\ []), do: key_or_keys |> get(opts) |> Ref.unwrap!()
 
+  @doc group: "Presets"
+  @doc """
+  Loads the FireFly options from a `.prp` preset file at `path`, a path on
+  the machine Poser runs on. Options: `:server`, `:timeout`. A `path` that
+  isn't a string raises `ArgumentError` before any request. A file Poser
+  can't load is an `{:error, %ExPoser.Error{}}`.
+
+  ## Examples
+
+      ExPoser.FireFly.load_preset("C:/Presets/final.prp")
+      #=> {:ok, :ok}
+  """
+  @spec load_preset(String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def load_preset(path, opts \\ []), do: run_preset("LoadPreset", path, opts)
+
+  @doc group: "Presets"
+  @doc """
+  Like `load_preset/2`, but returns `:ok` and raises `ExPoser.Error` on failure.
+
+  ## Examples
+
+      ExPoser.FireFly.load_preset!("C:/Presets/final.prp")
+      #=> :ok
+  """
+  @spec load_preset!(String.t(), keyword()) :: :ok
+  def load_preset!(path, opts \\ []), do: path |> load_preset(opts) |> Ref.unwrap!()
+
   @doc group: "Settings"
   @doc """
   The FireFly option keys that `get/2` and `set/3` accept, sorted.
@@ -130,6 +160,32 @@ defmodule ExPoser.FireFly do
   """
   @spec props() :: [atom()]
   def props, do: Settings.props(@table)
+
+  @doc group: "Presets"
+  @doc """
+  Saves the current FireFly options to a `.prp` preset file at `path`, a
+  path on the machine Poser runs on. Options: `:server`, `:timeout`. A
+  `path` that isn't a string raises `ArgumentError` before any request.
+
+  ## Examples
+
+      ExPoser.FireFly.save_preset("C:/Presets/final.prp")
+      #=> {:ok, :ok}
+  """
+  @spec save_preset(String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def save_preset(path, opts \\ []), do: run_preset("SavePreset", path, opts)
+
+  @doc group: "Presets"
+  @doc """
+  Like `save_preset/2`, but returns `:ok` and raises `ExPoser.Error` on failure.
+
+  ## Examples
+
+      ExPoser.FireFly.save_preset!("C:/Presets/final.prp")
+      #=> :ok
+  """
+  @spec save_preset!(String.t(), keyword()) :: :ok
+  def save_preset!(path, opts \\ []), do: path |> save_preset(opts) |> Ref.unwrap!()
 
   @doc group: "Settings"
   @doc """
@@ -243,4 +299,15 @@ defmodule ExPoser.FireFly do
   # The option table, for the test that checks its names against Poser's API.
   @spec table() :: %{atom() => {String.t(), String.t(), Settings.kind()}}
   def table, do: @props
+
+  # Calls LoadPreset or SavePreset with `path`, after checking it and `opts`.
+  defp run_preset(method, path, opts) do
+    if not is_binary(path),
+      do: raise(ArgumentError, "#{method} takes a string path, got #{inspect(path)}")
+
+    opts = Keyword.validate!(opts, [:server, :timeout])
+
+    with {:ok, _} <- Batch.new() |> Batch.call(:firefly, method, [path]) |> Batch.run(opts),
+         do: {:ok, :ok}
+  end
 end
