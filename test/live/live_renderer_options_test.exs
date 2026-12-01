@@ -2,7 +2,9 @@ defmodule ExPoser.LiveRendererOptionsTest do
   @moduledoc """
   FireFly and SuperFly options against a real Poser with the add-on
   deployed. Excluded by default; run with `mix test --only poser`.
-  Each test puts back the options it changes.
+  Each test puts back the options it changes. The preset test leaves
+  `ex_poser_live.prp` in Poser's temp folder (`poser.TempLocation()`) and
+  overwrites it each run: the bridge has no way to delete a file.
   """
   use ExUnit.Case, async: false
 
