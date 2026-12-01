@@ -9,6 +9,7 @@ import time
 import types
 
 import fake_materials
+import fake_options
 import fake_render
 
 NUM_FRAMES = 30
@@ -503,6 +504,8 @@ def install():
         SceneType, FigureType, ActorType, ParmType, GeomType)
     mod.VertexType, mod.ImageType, mod.LinkType = VertexType, ImageType, LinkType
     mod.LightActor, mod.CameraActor = LightActor, CameraActor
+    mod.TempestOptionsType, mod.SuperFlyOptionsType = (
+        fake_options.TempestOptionsType, fake_options.SuperFlyOptionsType)
     mod.MaterialType, mod.MaterialLayerType = (
         fake_materials.MaterialType, fake_materials.MaterialLayerType)
     mod.ShaderTreeType, mod.ShaderNodeType = (
