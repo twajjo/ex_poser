@@ -6,7 +6,7 @@ import fake_poser
 
 API = os.path.join(os.path.dirname(__file__), "..", "..", "priv", "poser_api.json")
 NOT_KEYS = {"Devices", "ExtraOutput", "LoadPreset", "SavePreset"}
-SAMPLE = {"IntType": 5, "FloatType": 1.5, "BoolType": True, "StringType": "x"}
+SAMPLE = {"IntType": 5, "FloatType": 1.5, "BoolType": 1, "StringType": "x"}
 
 
 def _getters(class_name):
@@ -44,7 +44,7 @@ class FakeOptionsTest(unittest.TestCase):
         self.assertEqual(self.ff.Hider(), 0)
         self.assertEqual(self.sf.PixelSamples(), 10)
         self.assertEqual(self.sf.Device(), "CPU")
-        self.assertIs(self.sf.DepthOfField(), False)
+        self.assertEqual(self.sf.DepthOfField(), 0)
         self.assertEqual(self.sf.ClampDirectSamples(), 0.0)
 
     def test_every_api_pair_exists(self):
@@ -59,9 +59,17 @@ class FakeOptionsTest(unittest.TestCase):
 
     def test_type_errors(self):
         for call in (lambda: self.ff.SetPixelSamples(True), lambda: self.ff.SetPixelSamples(1.5),
-                     lambda: self.ff.SetGamma("2"), lambda: self.sf.SetDepthOfField(1),
+                     lambda: self.ff.SetGamma("2"), lambda: self.sf.SetDepthOfField("1"),
                      lambda: self.sf.SetDevice(3), lambda: self.ff.SetHider(None)):
             self.assertRaises(TypeError, call)
+
+    def test_flag_setter_takes_bool(self):
+        # Poser's "BoolType" flags read back as 0 or 1 (findings, probe 6).
+        self.sf.SetDepthOfField(True)
+        self.assertEqual(self.sf.DepthOfField(), 1)
+        self.assertIs(type(self.sf.DepthOfField()), int)
+        self.sf.SetDepthOfField(False)
+        self.assertEqual(self.sf.DepthOfField(), 0)
 
     def test_float_setter_takes_int(self):
         self.ff.SetGamma(2)

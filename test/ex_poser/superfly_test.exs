@@ -12,10 +12,10 @@ defmodule ExPoser.SuperFlyTest do
     %{c: start_client(server.session)}
   end
 
-  test "a bool takes only true or false", %{c: c} do
+  test "a flag takes an integer, not a boolean", %{c: c} do
     before = Client.request_count(server: c)
 
-    for value <- [1, 0] do
+    for value <- [true, false] do
       assert_raise ArgumentError, fn -> SuperFly.set(:depth_of_field, value, server: c) end
     end
 
@@ -40,7 +40,7 @@ defmodule ExPoser.SuperFlyTest do
   test "get reads one key and a list", %{c: c} do
     assert {:ok, "CPU"} = SuperFly.get(:device, server: c)
 
-    assert {:ok, %{pixel_samples: 10, depth_of_field: false}} =
+    assert {:ok, %{pixel_samples: 10, depth_of_field: 0}} =
              SuperFly.get([:pixel_samples, :depth_of_field], server: c)
 
     assert_no_handles(c)
@@ -76,7 +76,7 @@ defmodule ExPoser.SuperFlyTest do
   end
 
   test "set round-trips each kind", %{c: c} do
-    attrs = %{pixel_samples: 20, clamp_direct_samples: 3, depth_of_field: true, device: "CUDA"}
+    attrs = %{pixel_samples: 20, clamp_direct_samples: 3, depth_of_field: 1, device: "CUDA"}
     assert {:ok, :ok} = SuperFly.set(attrs, server: c)
 
     assert {:ok, read} = SuperFly.get(Map.keys(attrs), server: c)
