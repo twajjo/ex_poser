@@ -2,7 +2,8 @@ defmodule ExPoser.Ref do
   @moduledoc """
   Internal: compiles name-path structs into wire batch ops.
 
-  A ref is `:scene` or an `ExPoser.Figure`, `ExPoser.Actor`, `ExPoser.Light`,
+  A ref is `:scene`, `:firefly` or `:superfly` (the scene's current FireFly
+  and SuperFly options), or an `ExPoser.Figure`, `ExPoser.Actor`, `ExPoser.Light`,
   `ExPoser.Camera`, `ExPoser.Parameter`, `ExPoser.Material`,
   `ExPoser.MaterialLayer`, `ExPoser.ShaderTree`, `ExPoser.ShaderNode`,
   `ExPoser.ShaderInput` or `ExPoser.ShaderOutput`.
@@ -28,6 +29,8 @@ defmodule ExPoser.Ref do
 
   @type ref ::
           :scene
+          | :firefly
+          | :superfly
           | Figure.t()
           | Actor.t()
           | Light.t()
@@ -49,6 +52,7 @@ defmodule ExPoser.Ref do
           | {:node, ShaderNode.internal()}
           | {:input, String.t()}
           | {:output, String.t()}
+          | {:options, :firefly | :superfly}
 
   @doc false
   # Lists `parent`'s children with `list_method` (one request), then reads
@@ -215,9 +219,20 @@ defmodule ExPoser.Ref do
   def lookup_op({:output, internal}, parent, _scope),
     do: {:invoke, parent, "OutputByInternalName", [internal]}
 
-  @doc "The internal-name path from the scene to `ref`. `:scene` gives `[]`."
+  def lookup_op({:options, :firefly}, parent, _scope),
+    do: {:invoke, parent, "CurrentFireFlyOptions", []}
+
+  def lookup_op({:options, :superfly}, parent, _scope),
+    do: {:invoke, parent, "CurrentSuperFlyOptions", []}
+
+  @doc """
+  The internal-name path from the scene to `ref`. `:scene` gives `[]`, and
+  `:firefly` gives `[options: :firefly]`.
+  """
   @spec path(ref()) :: [step()]
   def path(:scene), do: []
+  def path(:firefly), do: [{:options, :firefly}]
+  def path(:superfly), do: [{:options, :superfly}]
   def path(%Figure{internal: internal}), do: [{:figure, internal}]
   def path(%Actor{figure: nil, internal: internal}), do: [{:actor, internal}]
   def path(%Actor{figure: figure, internal: internal}), do: path(figure) ++ [{:actor, internal}]

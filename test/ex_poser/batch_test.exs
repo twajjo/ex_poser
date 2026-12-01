@@ -719,6 +719,27 @@ defmodule ExPoser.BatchTest do
 
       assert_no_handles(c)
     end
+
+    test "options refs resolve through the scene", %{c: c} do
+      b =
+        Batch.new()
+        |> Batch.call(:firefly, "PixelSamples")
+        |> Batch.call(:superfly, "Device")
+        |> Batch.call(:firefly, "SetPixelSamples", [4])
+        |> Batch.call(:firefly, "PixelSamples")
+        |> Batch.call(:scene, "NumFrames")
+
+      assert [{wire, _roles}] = Batch.compile(b, chunk: 2000)
+      methods = for {:invoke, _, method, _} <- wire, do: method
+      assert Enum.count(methods, &(&1 == "CurrentFireFlyOptions")) == 1
+      assert Enum.count(methods, &(&1 == "CurrentSuperFlyOptions")) == 1
+
+      before = Client.request_count(server: c)
+      assert Batch.run(b, server: c) == {:ok, [3, "CPU", nil, 4, 30]}
+      # one batch request plus one release of its lookup handles
+      assert Client.request_count(server: c) == before + 2
+      assert_no_handles(c)
+    end
   end
 
   # the session file is briefly missing while the server restarts

@@ -21,6 +21,8 @@ defmodule ExPoser.RefTest do
 
   test "path/1" do
     assert Ref.path(:scene) == []
+    assert Ref.path(:firefly) == [{:options, :firefly}]
+    assert Ref.path(:superfly) == [{:options, :superfly}]
     assert Ref.path(@fig) == [{:figure, "figure 1"}]
     assert Ref.path(@actor) == [{:figure, "figure 1"}, {:actor, "lforearm"}]
     assert Ref.path(@prop) == [{:actor, "ball"}]
@@ -44,6 +46,12 @@ defmodule ExPoser.RefTest do
 
     assert Ref.lookup_op({:parm, "bend"}, {:result, 2}, :figure) ==
              {:invoke, {:result, 2}, "InternalParameter", ["bend"]}
+
+    assert Ref.lookup_op({:options, :firefly}, {:result, 0}, :scene) ==
+             {:invoke, {:result, 0}, "CurrentFireFlyOptions", []}
+
+    assert Ref.lookup_op({:options, :superfly}, {:result, 0}, :scene) ==
+             {:invoke, {:result, 0}, "CurrentSuperFlyOptions", []}
   end
 
   test "lookup_op/3 for materials and shader trees" do

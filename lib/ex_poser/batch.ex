@@ -86,7 +86,8 @@ defmodule ExPoser.Batch do
 
   @doc group: "Building"
   @doc """
-  Calls `method` on the object `ref` resolves to (`:scene` or a struct).
+  Calls `method` on the object `ref` resolves to (`:scene`, `:firefly`,
+  `:superfly` or a struct).
 
   Its result is the method's return value. Handles it returns belong to the
   caller, who releases them with `ExPoser.Client.release/2`. Options: `:frame`.
