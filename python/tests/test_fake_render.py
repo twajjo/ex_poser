@@ -1,3 +1,4 @@
+import os
 import unittest
 
 import fake_poser
@@ -82,6 +83,46 @@ class FakeRenderTest(unittest.TestCase):
         self.assertEqual(s.RenderAntiAliased(), 1)
         s.SetFakeNoneGetters(0)
         self.assertEqual(s.RenderCastShadows(), 1)
+
+    def test_fake_render_files(self):
+        before = self.files()
+        self.scene.SetFakeRenderFiles(0)
+        self.assertEqual(self.scene.Render(), 0)
+        self.assertEqual(self.files() - before, set())
+        self.scene.SetFakeRenderFiles(2)
+        self.scene.Render()
+        self.assertEqual(len(self.files() - before), 2)
+
+    def test_render_writes_one_exr(self):
+        before = self.files()
+        self.assertEqual(self.scene.Render(), 0)
+        new = self.files() - before
+        self.assertEqual(len(new), 1)
+        self.assertRegex(new.pop(), r"^\d{4}-\d\d-\d\d_\d\dh\d\dm\d\ds\.exr$")
+
+    def test_save_image(self):
+        path = os.path.join(self.poser.RenderCacheLocation(), "saved.png")
+        self.addCleanup(os.remove, path)
+        self.assertIsNone(self.scene.SaveImage("png", path, 3))
+        self.assertTrue(os.path.isfile(path))
+        self.assertEqual(self.scene.FakeLastSaveImage(), ("png", path, 3))
+
+    def test_save_image_bad_args(self):
+        with self.assertRaises(ValueError):
+            self.scene.SaveImage("gif", "x.gif")
+        with self.assertRaises(TypeError):
+            self.scene.SaveImage("png", 5)
+        with self.assertRaises(TypeError):
+            self.scene.SaveImage("png", "x.png", "high")
+
+    def test_two_renders_two_files(self):
+        before = self.files()
+        self.scene.Render()
+        self.scene.Render()
+        self.assertEqual(len(self.files() - before), 2)
+
+    def files(self):
+        return set(os.listdir(self.poser.RenderCacheLocation()))
 
 
 if __name__ == "__main__":
