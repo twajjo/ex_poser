@@ -11,6 +11,7 @@ defmodule ExPoser.Settings do
   @type kind ::
           :int
           | :float
+          | :bool
           | :string
           | :int_or_string
           | :color
@@ -81,6 +82,8 @@ defmodule ExPoser.Settings do
     end
   end
 
+  defp encode!(:bool, _key, value) when is_boolean(value), do: [value]
+
   defp encode!(:color, _key, {r, g, b}) when is_number(r) and is_number(g) and is_number(b),
     do: [r * 1.0, g * 1.0, b * 1.0]
 
@@ -125,6 +128,7 @@ defmodule ExPoser.Settings do
     end
   end
 
+  defp kind_label(:bool), do: "boolean (true or false)"
   defp kind_label(:color), do: "{r, g, b} tuple of numbers"
   defp kind_label({:enum, group}), do: "Const.#{group} atom or integer code"
   defp kind_label(:float), do: "number"
