@@ -4,6 +4,7 @@ CurrentSuperFlyOptions() return.
 Class names match Poser's (TempestOptionsType, SuperFlyOptionsType) so the
 handle table and the strict policy see the same names they would inside Poser.
 Each getter/setter pair is generated from a table of {getter: (kind, default)}.
+SuperFly's "BoolType" options are flags: they read back 0 or 1, as in Poser.
 """
 
 import copy
@@ -33,15 +34,15 @@ FIREFLY = {
 # SuperFly: SuperFlyOptionsType
 SUPERFLY = {
     "AOSamples": ("int", 1), "BucketSize": ("int", 32), "ClampDirectSamples": ("float", 0.0),
-    "ClampIndirectSamples": ("float", 0.0), "DepthOfField": ("bool", False),
+    "ClampIndirectSamples": ("float", 0.0), "DepthOfField": ("flag", 0),
     "Device": ("str", "CPU"), "DiffuseBounces": ("int", 2), "DiffuseSamples": ("int", 1),
     "FilterGlossy": ("float", 0.0), "GlossyBounces": ("int", 2), "GlossySamples": ("int", 1),
     "MaxBounces": ("int", 8), "MaxTransparentBounces": ("int", 8),
     "MeshLightSamples": ("int", 1), "MinBounces": ("int", 3), "MinTransparentBounces": ("int", 8),
-    "MotionBlur": ("bool", False), "PixelSamples": ("int", 10),
-    "ProgressiveRefinement": ("bool", False), "ReflectiveCaustics": ("bool", True),
-    "RefractiveCaustics": ("bool", True), "SampleAllLightsDirect": ("bool", True),
-    "SampleAllLightsIndirect": ("bool", True), "SubsurfaceSamples": ("int", 1),
+    "MotionBlur": ("flag", 0), "PixelSamples": ("int", 10),
+    "ProgressiveRefinement": ("flag", 0), "ReflectiveCaustics": ("flag", 1),
+    "RefractiveCaustics": ("flag", 1), "SampleAllLightsDirect": ("flag", 1),
+    "SampleAllLightsIndirect": ("flag", 1), "SubsurfaceSamples": ("int", 1),
     "TransmissionBounces": ("int", 8), "TransmissionSamples": ("int", 1),
     "VolumeBounces": ("int", 0), "VolumeSamples": ("int", 1),
 }
@@ -86,8 +87,8 @@ def _check(name, kind, value):
         return value
     if kind == "float" and (is_int or isinstance(value, float)):
         return float(value)
-    if kind == "bool" and isinstance(value, bool):
-        return value
+    if kind == "flag" and isinstance(value, int):
+        return int(value)  # Poser's "BoolType" flags take a bool or an int and read back 0 or 1
     if kind == "str" and isinstance(value, _STR):
         return value
     if kind == "int_or_str" and (is_int or isinstance(value, _STR)):

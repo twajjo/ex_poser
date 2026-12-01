@@ -21,10 +21,12 @@ defmodule ExPoser.SuperFly do
   Values by kind:
 
     * samples and bounces (`:pixel_samples`, `:max_bounces`, …) take an integer
+    * `:depth_of_field`, `:motion_blur`, `:progressive_refinement`, the
+      caustics and the sample-all-lights pair are flags: they take `1` or `0`
+      and read back as `1` or `0`. Poser's docs call them booleans, but Poser
+      reads them as integers.
     * `:clamp_direct_samples`, `:clamp_indirect_samples` and
       `:filter_glossy` take a number, sent as a float
-    * `:depth_of_field`, `:motion_blur`, `:progressive_refinement`, the
-      caustics and the sample-all-lights pair take `true` or `false`
     * `:device` takes a string, one of those `devices/1` lists
 
       iex> :pixel_samples in ExPoser.SuperFly.props()
@@ -39,7 +41,7 @@ defmodule ExPoser.SuperFly do
     bucket_size: {"BucketSize", "SetBucketSize", :int},
     clamp_direct_samples: {"ClampDirectSamples", "SetClampDirectSamples", :float},
     clamp_indirect_samples: {"ClampIndirectSamples", "SetClampIndirectSamples", :float},
-    depth_of_field: {"DepthOfField", "SetDepthOfField", :bool},
+    depth_of_field: {"DepthOfField", "SetDepthOfField", :int},
     device: {"Device", "SetDevice", :string},
     diffuse_bounces: {"DiffuseBounces", "SetDiffuseBounces", :int},
     diffuse_samples: {"DiffuseSamples", "SetDiffuseSamples", :int},
@@ -51,13 +53,13 @@ defmodule ExPoser.SuperFly do
     mesh_light_samples: {"MeshLightSamples", "SetMeshLightSamples", :int},
     min_bounces: {"MinBounces", "SetMinBounces", :int},
     min_transparent_bounces: {"MinTransparentBounces", "SetMinTransparentBounces", :int},
-    motion_blur: {"MotionBlur", "SetMotionBlur", :bool},
+    motion_blur: {"MotionBlur", "SetMotionBlur", :int},
     pixel_samples: {"PixelSamples", "SetPixelSamples", :int},
-    progressive_refinement: {"ProgressiveRefinement", "SetProgressiveRefinement", :bool},
-    reflective_caustics: {"ReflectiveCaustics", "SetReflectiveCaustics", :bool},
-    refractive_caustics: {"RefractiveCaustics", "SetRefractiveCaustics", :bool},
-    sample_all_lights_direct: {"SampleAllLightsDirect", "SetSampleAllLightsDirect", :bool},
-    sample_all_lights_indirect: {"SampleAllLightsIndirect", "SetSampleAllLightsIndirect", :bool},
+    progressive_refinement: {"ProgressiveRefinement", "SetProgressiveRefinement", :int},
+    reflective_caustics: {"ReflectiveCaustics", "SetReflectiveCaustics", :int},
+    refractive_caustics: {"RefractiveCaustics", "SetRefractiveCaustics", :int},
+    sample_all_lights_direct: {"SampleAllLightsDirect", "SetSampleAllLightsDirect", :int},
+    sample_all_lights_indirect: {"SampleAllLightsIndirect", "SetSampleAllLightsIndirect", :int},
     subsurface_samples: {"SubsurfaceSamples", "SetSubsurfaceSamples", :int},
     transmission_bounces: {"TransmissionBounces", "SetTransmissionBounces", :int},
     transmission_samples: {"TransmissionSamples", "SetTransmissionSamples", :int},
@@ -110,7 +112,7 @@ defmodule ExPoser.SuperFly do
       ExPoser.SuperFly.get(:pixel_samples)
       #=> {:ok, 10}
       ExPoser.SuperFly.get([:device, :depth_of_field])
-      #=> {:ok, %{device: "CPU", depth_of_field: false}}
+      #=> {:ok, %{device: "CPU", depth_of_field: 0}}
   """
   @spec get(atom() | [atom()], keyword()) :: {:ok, term()} | {:error, Error.t()}
   def get(key_or_keys, opts \\ []), do: Settings.get(@table, key_or_keys, opts)
@@ -148,7 +150,7 @@ defmodule ExPoser.SuperFly do
 
   ## Examples
 
-      ExPoser.SuperFly.set(%{pixel_samples: 20, depth_of_field: true})
+      ExPoser.SuperFly.set(%{pixel_samples: 20, depth_of_field: 1})
       #=> {:ok, :ok}
   """
   @spec set(map()) :: {:ok, :ok} | {:error, Error.t()}
@@ -178,7 +180,7 @@ defmodule ExPoser.SuperFly do
 
   ## Examples
 
-      ExPoser.SuperFly.set(:motion_blur, true, timeout: 5_000)
+      ExPoser.SuperFly.set(:motion_blur, 1, timeout: 5_000)
       #=> {:ok, :ok}
   """
   @spec set(atom(), term(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
