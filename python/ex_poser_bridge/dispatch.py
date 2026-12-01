@@ -7,11 +7,12 @@ outcome is a reply term (r or e) ready for the codec.
 import importlib
 import traceback
 
+from . import files
 from .codec import atom
 from .handles import BadRequest, StaleHandle
 from .policy import NotAllowed
 
-A_C, A_I, A_G, A_B, A_R_OP, A_S, A_X = (atom(t) for t in "CIGBRSX")
+A_C, A_I, A_G, A_B, A_R_OP, A_S, A_X, A_L, A_F = (atom(t) for t in "CIGBRSXLF")
 A_R, A_E = atom("r"), atom("e")
 A_PYTHON = atom("python")
 A_STALE = atom("stale_handle")
@@ -39,6 +40,11 @@ class Dispatcher(object):
             if tag == A_S:
                 _expect(msg, 2)
                 return (A_R, mid, self.stats())
+            if tag == A_L:
+                _expect(msg, 2)
+                return (A_R, mid, files.list_folder(self.poser.RenderCacheLocation()))
+            if tag == A_F:
+                return (A_R, mid, self._read_part(msg))
             return (A_R, mid, self.handles.wrap(self._exec(msg, None)))
         except Exception as e:
             return (A_E, mid, _reason(e, msg))
@@ -88,6 +94,13 @@ class Dispatcher(object):
             self.policy.check_raw(module, function)
             return raw_call(module, function, self._args(args, refs))
         raise BadRequest("unknown op %r" % (tag,))
+
+    def _read_part(self, msg):
+        _expect(msg, 5, str, int, int)
+        _, _, name, offset, length = msg
+        if offset < 0 or not 0 < length <= files.MAX_READ:
+            raise BadRequest("need offset >= 0 and 0 < length <= %d" % files.MAX_READ)
+        return files.read_part(self.poser.RenderCacheLocation(), name, offset, length)
 
     def _target(self, handle, refs):
         if type(handle) is not tuple:

@@ -1,4 +1,6 @@
 import os
+import shutil
+import tempfile
 import unittest
 
 import fake_poser
@@ -8,7 +10,7 @@ from ex_poser_bridge.handles import POSER_OBJ, RESULT, HandleTable
 from ex_poser_bridge.policy import Policy
 
 MINI = os.path.join(os.path.dirname(__file__), "fixtures", "mini_api.json")
-C, I, G, B, R, S, X = (atom(t) for t in "CIGBRSX")
+C, I, G, B, R, S, X, L, F = (atom(t) for t in "CIGBRSXLF")
 A_R, A_E = atom("r"), atom("e")
 UNI = u"Ünïcode 頭"
 
@@ -53,6 +55,13 @@ class DispatchTest(unittest.TestCase):
         self.ok((I, 2, h, "SetFrame", [], {"n": 3}))
         self.assertEqual(self.poser.Scene().Frame(), 3)
 
+    def test_list_and_read_ops(self):
+        poser = _FolderPoser()
+        self.addCleanup(shutil.rmtree, poser.folder)
+        d = Dispatcher(poser, HandleTable(lambda: 0), Policy.dev())
+        self.assertEqual(self.ok((L, 1), d), [("a.exr", 5, int(poser.mtime))])
+        self.assertEqual(self.ok((F, 2, "a.exr", 1, 3), d), (b"ell", 5))
+
     def test_unicode_actor_name_round_trip(self):
         a = self.ok((I, 2, self.scene(), "Actor", [UNI], {}))
         self.assertEqual(a[4], UNI)
@@ -89,6 +98,13 @@ class DispatchTest(unittest.TestCase):
 
     def test_raw_allowed_in_dev(self):
         self.assertEqual(self.ok((X, 1, "math", "sqrt", [4])), 2.0)
+
+    def test_read_op_bad_args(self):
+        poser = _FolderPoser()
+        self.addCleanup(shutil.rmtree, poser.folder)
+        d = Dispatcher(poser, HandleTable(lambda: 0), Policy.dev())
+        for offset, length in [(-1, 1), (0, 0), (0, 16 * 1024 * 1024 + 1)]:
+            self.assertEqual(self.err((F, 1, "a.exr", offset, length), d)[0], atom("bad_request"))
 
     def test_batch_with_result_refs(self):
         res = self.ok((B, 1, [(C, "Scene", [], {}), (I, (RESULT, 0), "Frame", [], {})]))
@@ -173,6 +189,20 @@ class _DeletingInput(object):
         if self._node.deleted:
             self._node._poser.touched_after_delete.append("input")
         return "input"
+
+
+class _FolderPoser(object):
+    """A poser module whose render folder is a new temporary folder holding a.exr."""
+
+    def __init__(self):
+        self.folder = tempfile.mkdtemp()
+        path = os.path.join(self.folder, "a.exr")
+        with open(path, "wb") as f:
+            f.write(b"hello")
+        self.mtime = os.stat(path).st_mtime
+
+    def RenderCacheLocation(self):
+        return self.folder
 
 
 if __name__ == "__main__":
