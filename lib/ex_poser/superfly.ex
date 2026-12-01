@@ -2,7 +2,8 @@ defmodule ExPoser.SuperFly do
   @moduledoc """
   The SuperFly renderer's options: samples, bounces, caustics, clamping,
   depth of field, motion blur and the render device, on Poser's
-  `SuperFlyOptionsType`.
+  `SuperFlyOptionsType`. [Rendering](rendering.md#renderer-options)
+  explains the options, presets and devices.
 
   There is no struct and no handle. The options belong to the scene's
   current SuperFly options object, which every request looks up afresh.

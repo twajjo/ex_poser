@@ -79,6 +79,8 @@ defmodule ExPoser.MixProject do
           ExPoser.ShaderInput,
           ExPoser.ShaderOutput,
           ExPoser.Render,
+          ExPoser.FireFly,
+          ExPoser.SuperFly,
           ExPoser.Parameter,
           ExPoser.Batch
         ],
