@@ -268,6 +268,26 @@ tree = ExPoser.Material.tree(skin)
 {:ok, nil} = ExPoser.Api.SceneType.set_output_res(scene, 1920, 1080)
 ```
 
+## Change render quality
+{: .col-2}
+
+### Idiomatic
+
+```elixir
+{:ok, :ok} = ExPoser.FireFly.set(%{pixel_samples: 6})
+{:ok, :ok} = ExPoser.SuperFly.set(%{pixel_samples: 20, depth_of_field: 1})
+# every FireFly option, as a plain map
+{:ok, draft} = ExPoser.FireFly.settings()
+```
+
+### ExPoser.Api
+
+```elixir
+{:ok, ff} = ExPoser.Api.SceneType.current_fire_fly_options(scene)
+{:ok, nil} = ExPoser.Api.TempestOptionsType.set_pixel_samples(ff, 6)
+ExPoser.Client.release([ff])
+```
+
 ## Get a handle
 {: .col-2}
 
