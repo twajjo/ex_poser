@@ -4,6 +4,8 @@ SceneType mixes in RenderSettings, so the handle table and the strict policy
 see these methods on SceneType, as they would inside Poser.
 """
 
+import fake_options
+
 
 class RenderSettings(object):
     def BackgroundColor(self):
@@ -15,8 +17,14 @@ class RenderSettings(object):
     def BackgroundMovie(self):
         return self._render["background_movie"]
 
+    def CurrentFireFlyOptions(self):
+        return self._firefly_options
+
     def CurrentRenderEngine(self):
         return self._render["engine"]
+
+    def CurrentSuperFlyOptions(self):
+        return self._superfly_options
 
     def FakeResolutionUnit(self):
         """Fake only: the unit SetResolution last stored (0 inches, 1 cm)."""
@@ -158,6 +166,8 @@ class RenderSettings(object):
     def _init_render_settings(self):
         grey = (0.5, 0.5, 0.5)
         self._fake_none_getters = False
+        self._firefly_options = fake_options.TempestOptionsType()
+        self._superfly_options = fake_options.SuperFlyOptionsType()
         self._render = {
             "anti_aliased": 1, "background_color": grey, "background_image": "",
             "background_movie": "", "bump_maps": 1, "cast_shadows": 1, "dim_autoscale": 0,
