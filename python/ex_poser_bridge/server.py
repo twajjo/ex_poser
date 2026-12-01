@@ -27,7 +27,7 @@ A_R = atom("r")
 A_E = atom("e")
 A_M = atom("M")
 A_PYTHON = atom("python")
-MAIN_THREAD_OPS = frozenset(atom(t) for t in "CIGBRSX")
+MAIN_THREAD_OPS = frozenset(atom(t) for t in "CIGBRSXLF")
 
 
 class Server(object):
