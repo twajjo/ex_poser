@@ -109,6 +109,7 @@ defmodule ExPoser.Render do
           | {:error, Error.t()}
   def files(opts \\ []) do
     opts = Keyword.validate!(opts, [:server, :timeout])
+    check_timeout!(opts[:timeout])
 
     with {:ok, entries} <- opts |> Client.list_render_files() |> old_bridge_error() do
       {:ok, Enum.map(entries, &file_entry/1)}
@@ -190,10 +191,12 @@ defmodule ExPoser.Render do
       #=> {:ok, <<118, 47, 49, 1, ...>>}
   """
   @spec read_file(String.t(), keyword()) :: {:ok, binary()} | {:error, Error.t()}
-  def read_file(name, opts \\ []) when is_binary(name) do
+  def read_file(name, opts \\ []) do
     opts = Keyword.validate!(opts, [:server, :timeout, chunk: @default_chunk])
     {chunk, opts} = Keyword.pop!(opts, :chunk)
+    check_name!(name)
     check_chunk!(chunk)
+    check_timeout!(opts[:timeout])
     read_chunks(name, 0, chunk, opts, [])
   end
 
@@ -418,14 +421,27 @@ defmodule ExPoser.Render do
           "format must be one of #{inspect(@image_formats)}, got #{inspect(format)}"
   end
 
+  # The bridge can't decode a name that isn't UTF-8, and its bad_request would
+  # read as "redeploy the add-on" after old_bridge_error/1.
+  defp check_name!(name) do
+    if is_binary(name) and String.valid?(name) do
+      :ok
+    else
+      raise ArgumentError, "name must be a UTF-8 string, got #{inspect(name)}"
+    end
+  end
+
   defp check_path!(path) when is_binary(path), do: :ok
 
   defp check_path!(path) do
     raise ArgumentError, "path must be a string, got #{inspect(path)}"
   end
 
+  # Checked here, not left to the client: the client's own bad_request for a
+  # bad timeout would read as "redeploy the add-on" after old_bridge_error/1.
+  # nil means the client's default.
   defp check_timeout!(timeout)
-       when timeout == :infinity or (is_integer(timeout) and timeout >= 0),
+       when is_nil(timeout) or timeout == :infinity or (is_integer(timeout) and timeout >= 0),
        do: :ok
 
   defp check_timeout!(timeout) do
