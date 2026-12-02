@@ -18,11 +18,20 @@ defmodule ExPoser.Render do
   `:sketch` or `:superfly`. A renderer code ExPoser doesn't know reads back
   as an integer, and an integer is passed through when set.
 
+  Poser writes each render to a file in its render folder.
+  `cache_location/1`, `files/1` and `read_file/2` find and fetch those
+  files. Nothing else in that folder or outside it can be read.
+
       iex> :engine in ExPoser.Render.props()
       true
   """
 
-  alias ExPoser.{Error, Ref, Settings}
+  alias ExPoser.{Client, Error, Ref, Settings}
+
+  @default_chunk 4 * 1024 * 1024
+  @max_chunk 16 * 1024 * 1024
+  @redeploy "the Poser add-on is too old for this call: " <>
+              "redeploy it (scripts/deploy_addon.sh) and restart Poser"
 
   # key => {getter, setter, kind}
   @props %{
@@ -52,6 +61,57 @@ defmodule ExPoser.Render do
   }
 
   @table %{target: :scene, label: "render", props: @props}
+
+  @doc group: "Files"
+  @doc """
+  The full path of Poser's render folder, where each render's file goes
+  (Poser's `RenderCacheLocation()`). Options: `:server`, `:timeout`.
+
+  ## Examples
+
+      ExPoser.Render.cache_location()
+      #=> {:ok, "F:\\\\ProgramData\\\\Poser14\\\\RenderCache"}
+  """
+  @spec cache_location(keyword()) :: {:ok, String.t()} | {:error, Error.t()}
+  def cache_location(opts \\ []) do
+    opts = Keyword.validate!(opts, [:server, :timeout])
+    Client.call("RenderCacheLocation", [], opts)
+  end
+
+  @doc group: "Files"
+  @doc """
+  Like `cache_location/1`, but returns the path and raises `ExPoser.Error`
+  on failure.
+  """
+  @spec cache_location!(keyword()) :: String.t()
+  def cache_location!(opts \\ []), do: opts |> cache_location() |> Ref.unwrap!()
+
+  @doc group: "Files"
+  @doc """
+  The files directly in Poser's render folder, sorted by name, each as a
+  map with its `:name`, `:size` in bytes and `:mtime` (a UTC `DateTime`,
+  to the second). Options: `:server`, `:timeout`.
+
+  ## Examples
+
+      ExPoser.Render.files()
+      #=> {:ok, [%{name: "2026-11-30_20h22m05s.exr", size: 3145728, mtime: ~U[2026-11-30 20:22:11Z]}]}
+  """
+  @spec files(keyword()) ::
+          {:ok, [%{name: String.t(), size: non_neg_integer(), mtime: DateTime.t()}]}
+          | {:error, Error.t()}
+  def files(opts \\ []) do
+    opts = Keyword.validate!(opts, [:server, :timeout])
+
+    with {:ok, entries} <- opts |> Client.list_render_files() |> old_bridge_error() do
+      {:ok, Enum.map(entries, &file_entry/1)}
+    end
+  end
+
+  @doc group: "Files"
+  @doc "Like `files/1`, but returns the list and raises `ExPoser.Error` on failure."
+  @spec files!(keyword()) :: [%{name: String.t(), size: non_neg_integer(), mtime: DateTime.t()}]
+  def files!(opts \\ []), do: opts |> files() |> Ref.unwrap!()
 
   @doc group: "Settings"
   @doc """
@@ -83,6 +143,15 @@ defmodule ExPoser.Render do
   @spec get!(atom() | [atom()], keyword()) :: term()
   def get!(key_or_keys, opts \\ []), do: key_or_keys |> get(opts) |> Ref.unwrap!()
 
+  @doc false
+  # Public only so a test can reach it. An add-on older than the file
+  # operations answers them with bad_request: say to redeploy it.
+  @spec old_bridge_error(term()) :: term()
+  def old_bridge_error({:error, %Error{kind: :bad_request}}),
+    do: {:error, %Error{kind: :bad_request, message: @redeploy}}
+
+  def old_bridge_error(result), do: result
+
   @doc group: "Settings"
   @doc """
   The render setting keys that `get/2` and `set/3` accept, sorted.
@@ -96,6 +165,35 @@ defmodule ExPoser.Render do
   """
   @spec props() :: [atom()]
   def props, do: Settings.props(@table)
+
+  @doc group: "Files"
+  @doc """
+  Reads a whole file from Poser's render folder. `name` is a file name
+  from `files/1` or a full path in that folder. A path anywhere else is
+  refused with `%ExPoser.Error{kind: :python, class: "PermissionError"}`,
+  and a file that isn't there gives `class: "FileNotFoundError"`.
+
+  The file comes over in pieces of `:chunk` bytes (default 4 MiB, at most
+  16 MiB), one request each. Options: `:chunk`, `:server`, `:timeout` (per
+  request).
+
+  ## Examples
+
+      ExPoser.Render.read_file("2026-11-30_20h22m05s.exr")
+      #=> {:ok, <<118, 47, 49, 1, ...>>}
+  """
+  @spec read_file(String.t(), keyword()) :: {:ok, binary()} | {:error, Error.t()}
+  def read_file(name, opts \\ []) when is_binary(name) do
+    opts = Keyword.validate!(opts, [:server, :timeout, chunk: @default_chunk])
+    {chunk, opts} = Keyword.pop!(opts, :chunk)
+    check_chunk!(chunk)
+    read_chunks(name, 0, chunk, opts, [])
+  end
+
+  @doc group: "Files"
+  @doc "Like `read_file/2`, but returns the bytes and raises `ExPoser.Error` on failure."
+  @spec read_file!(String.t(), keyword()) :: binary()
+  def read_file!(name, opts \\ []), do: name |> read_file(opts) |> Ref.unwrap!()
 
   @doc group: "Settings"
   @doc """
@@ -216,4 +314,27 @@ defmodule ExPoser.Render do
   # The property table, for the test that checks its names against Poser's API.
   @spec table() :: %{atom() => {String.t(), String.t(), Settings.kind()}}
   def table, do: @props
+
+  defp check_chunk!(chunk) when is_integer(chunk) and chunk in 1..@max_chunk//1, do: :ok
+
+  defp check_chunk!(chunk) do
+    raise ArgumentError, "chunk must be an integer from 1 to #{@max_chunk}, got #{inspect(chunk)}"
+  end
+
+  defp file_entry({name, size, mtime}),
+    do: %{name: name, size: size, mtime: DateTime.from_unix!(mtime)}
+
+  # Stops at the file's size, or at an empty piece if the file shrank meanwhile.
+  defp read_chunks(name, offset, chunk, opts, acc) do
+    case name |> Client.read_render_file(offset, chunk, opts) |> old_bridge_error() do
+      {:ok, {bytes, total}} when offset + byte_size(bytes) >= total or bytes == "" ->
+        {:ok, IO.iodata_to_binary([acc, bytes])}
+
+      {:ok, {bytes, _total}} ->
+        read_chunks(name, offset + byte_size(bytes), chunk, opts, [acc, bytes])
+
+      error ->
+        error
+    end
+  end
 end
