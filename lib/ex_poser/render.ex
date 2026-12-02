@@ -32,13 +32,10 @@ defmodule ExPoser.Render do
   """
 
   alias ExPoser.{Batch, Client, Const, Error, Ref, Settings}
+  alias ExPoser.Render.Files
 
-  @default_chunk 4 * 1024 * 1024
   @image_formats ~w(bmp jpg pct png tif)
-  @max_chunk 16 * 1024 * 1024
   @render_timeout 1_800_000
-  @redeploy "the Poser add-on is too old for this call: " <>
-              "redeploy it (scripts/deploy_addon.sh) and restart Poser"
 
   # key => {getter, setter, kind}
   @props %{
@@ -107,14 +104,7 @@ defmodule ExPoser.Render do
   @spec files(keyword()) ::
           {:ok, [%{name: String.t(), size: non_neg_integer(), mtime: DateTime.t()}]}
           | {:error, Error.t()}
-  def files(opts \\ []) do
-    opts = Keyword.validate!(opts, [:server, :timeout])
-    check_timeout!(opts[:timeout])
-
-    with {:ok, entries} <- opts |> Client.list_render_files() |> old_bridge_error() do
-      {:ok, Enum.map(entries, &file_entry/1)}
-    end
-  end
+  def files(opts \\ []), do: Files.list(opts)
 
   @doc group: "Files"
   @doc "Like `files/1`, but returns the list and raises `ExPoser.Error` on failure."
@@ -151,15 +141,6 @@ defmodule ExPoser.Render do
   @spec get!(atom() | [atom()], keyword()) :: term()
   def get!(key_or_keys, opts \\ []), do: key_or_keys |> get(opts) |> Ref.unwrap!()
 
-  @doc false
-  # Public only so a test can reach it. An add-on older than the file
-  # operations answers them with bad_request: say to redeploy it.
-  @spec old_bridge_error(term()) :: term()
-  def old_bridge_error({:error, %Error{kind: :bad_request}}),
-    do: {:error, %Error{kind: :bad_request, message: @redeploy}}
-
-  def old_bridge_error(result), do: result
-
   @doc group: "Settings"
   @doc """
   The render setting keys that `get/2` and `set/3` accept, sorted.
@@ -191,14 +172,7 @@ defmodule ExPoser.Render do
       #=> {:ok, <<118, 47, 49, 1, ...>>}
   """
   @spec read_file(String.t(), keyword()) :: {:ok, binary()} | {:error, Error.t()}
-  def read_file(name, opts \\ []) do
-    opts = Keyword.validate!(opts, [:server, :timeout, chunk: @default_chunk])
-    {chunk, opts} = Keyword.pop!(opts, :chunk)
-    check_name!(name)
-    check_chunk!(chunk)
-    check_timeout!(opts[:timeout])
-    read_chunks(name, 0, chunk, opts, [])
-  end
+  def read_file(name, opts \\ []), do: Files.read(name, opts)
 
   @doc group: "Files"
   @doc "Like `read_file/2`, but returns the bytes and raises `ExPoser.Error` on failure."
@@ -232,7 +206,7 @@ defmodule ExPoser.Render do
           | {:error, Error.t()}
   def render(opts \\ []) do
     opts = Keyword.validate!(opts, [:server, timeout: @render_timeout])
-    check_timeout!(opts[:timeout])
+    Files.check_timeout!(opts[:timeout])
     server = Keyword.take(opts, [:server])
 
     with {:ok, folder} <- cache_location(server),
@@ -408,12 +382,6 @@ defmodule ExPoser.Render do
   @spec table() :: %{atom() => {String.t(), String.t(), Settings.kind()}}
   def table, do: @props
 
-  defp check_chunk!(chunk) when is_integer(chunk) and chunk in 1..@max_chunk//1, do: :ok
-
-  defp check_chunk!(chunk) do
-    raise ArgumentError, "chunk must be an integer from 1 to #{@max_chunk}, got #{inspect(chunk)}"
-  end
-
   defp check_image_format!(format) when format in @image_formats, do: :ok
 
   defp check_image_format!(format) do
@@ -421,32 +389,10 @@ defmodule ExPoser.Render do
           "format must be one of #{inspect(@image_formats)}, got #{inspect(format)}"
   end
 
-  # The bridge can't decode a name that isn't UTF-8, and its bad_request would
-  # read as "redeploy the add-on" after old_bridge_error/1.
-  defp check_name!(name) do
-    if is_binary(name) and String.valid?(name) do
-      :ok
-    else
-      raise ArgumentError, "name must be a UTF-8 string, got #{inspect(name)}"
-    end
-  end
-
   defp check_path!(path) when is_binary(path), do: :ok
 
   defp check_path!(path) do
     raise ArgumentError, "path must be a string, got #{inspect(path)}"
-  end
-
-  # Checked here, not left to the client: the client's own bad_request for a
-  # bad timeout would read as "redeploy the add-on" after old_bridge_error/1.
-  # nil means the client's default.
-  defp check_timeout!(timeout)
-       when is_nil(timeout) or timeout == :infinity or (is_integer(timeout) and timeout >= 0),
-       do: :ok
-
-  defp check_timeout!(timeout) do
-    raise ArgumentError,
-          "timeout must be a whole number of milliseconds or :infinity, got #{inspect(timeout)}"
   end
 
   defp compression_code!(_format, code) when is_integer(code), do: code
@@ -464,23 +410,6 @@ defmodule ExPoser.Render do
     raise ArgumentError,
           "compression must be an integer (or, for \"tif\", a key from " <>
             "ExPoser.Const.tiff_keys/0), got #{inspect(compression)}"
-  end
-
-  defp file_entry({name, size, mtime}),
-    do: %{name: name, size: size, mtime: DateTime.from_unix!(mtime)}
-
-  # Stops at the file's size, or at an empty piece if the file shrank meanwhile.
-  defp read_chunks(name, offset, chunk, opts, acc) do
-    case name |> Client.read_render_file(offset, chunk, opts) |> old_bridge_error() do
-      {:ok, {bytes, total}} when offset + byte_size(bytes) >= total or bytes == "" ->
-        {:ok, IO.iodata_to_binary([acc, bytes])}
-
-      {:ok, {bytes, _total}} ->
-        read_chunks(name, offset + byte_size(bytes), chunk, opts, [acc, bytes])
-
-      error ->
-        error
-    end
   end
 
   # The path uses the folder's own separator: Poser's folder is a Windows path.

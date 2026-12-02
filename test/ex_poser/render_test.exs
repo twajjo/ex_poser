@@ -4,6 +4,7 @@ defmodule ExPoser.RenderTest do
   import PoserTest.ClientCase
 
   alias ExPoser.{Batch, Client, Error, Render}
+  alias ExPoser.Render.Files
 
   doctest ExPoser.Render
 
@@ -14,12 +15,12 @@ defmodule ExPoser.RenderTest do
 
   test "an old add-on gives the redeploy error" do
     assert {:error, %Error{kind: :bad_request, message: message}} =
-             Render.old_bridge_error({:error, %Error{kind: :bad_request, message: "x"}})
+             Files.old_bridge_error({:error, %Error{kind: :bad_request, message: "x"}})
 
     assert message =~ "redeploy"
-    assert Render.old_bridge_error({:ok, 1}) == {:ok, 1}
+    assert Files.old_bridge_error({:ok, 1}) == {:ok, 1}
     python = {:error, %Error{kind: :python, class: "OSError"}}
-    assert Render.old_bridge_error(python) == python
+    assert Files.old_bridge_error(python) == python
   end
 
   test "an unknown engine code passes through", %{c: c} do
