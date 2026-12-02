@@ -7,8 +7,8 @@ defmodule ExPoser.Error do
 
   | Kind | `details` |
   |---|---|
-  | `:not_found` | `path` (the steps that didn't resolve), `index`, `cause` |
-  | `:ambiguous` | `matches` (every struct a display name matched) |
+  | `:not_found` | `path` (the steps that didn't resolve), `index`, `cause`; none from `ExPoser.Render.render/1` |
+  | `:ambiguous` | `matches` (every struct a display name matched), or from `ExPoser.Render.render/1`, `files` (the files the render added) |
   | `:python` | `index` in a batch; plus `class`, `message`, `traceback` |
   | `:not_allowed` | `op` (the refused wire op kind, e.g. `:invoke`), `index` in a batch |
   | `:stale_handle` | `id`, `generation` |

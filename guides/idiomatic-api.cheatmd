@@ -288,6 +288,28 @@ tree = ExPoser.Material.tree(skin)
 ExPoser.Client.release([ff])
 ```
 
+## Render and fetch the image
+{: .col-2}
+
+### Idiomatic
+
+```elixir
+file = ExPoser.Render.render!()
+# %{path: ..., name: "2026-12-01_20h02m38s.exr", size: 64429}
+exr = ExPoser.Render.read_file!(file.name)
+File.write!("shot_01.exr", exr)
+```
+
+### ExPoser.Api
+
+```elixir
+{:ok, 0} = ExPoser.Api.SceneType.render(scene)
+{:ok, folder} = ExPoser.Api.render_cache_location()
+# the new file is somewhere in folder, on
+# Poser's machine; the raw API can't find
+# it or fetch its bytes
+```
+
 ## Get a handle
 {: .col-2}
 
