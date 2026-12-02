@@ -189,3 +189,103 @@ ExPoser.SuperFly.set(:device, "OptiX:NVIDIA GeForce GTX 1050 Ti")
 
 A `set` that Poser rejects part-way stops the batch, as for render
 settings: see [When a setter fails](#when-a-setter-fails).
+
+## Render and fetch the image
+
+`ExPoser.Render.render/1` runs Poser's `Render()` with the current
+settings, waits for it to finish, and returns the file Poser wrote. Poser
+writes each render as an OpenEXR file in its render folder, named by the
+second the render started:
+
+```elixir
+ExPoser.Render.render()
+#=> {:ok, %{name: "2026-12-01_20h02m38s.exr", size: 64429,
+#=>         path: "F:\\ProgramData\\Poser14\\RenderCache\\2026-12-01_20h02m38s.exr"}}
+```
+
+`render` lists the render folder, renders, and lists it again. The file
+that is new, or whose size or time changed, is the render's. If there is
+none, the error is `:not_found`; if there are several, it is `:ambiguous`
+with them in `details.files`. It never guesses.
+
+### Fetching the file
+
+The path is on the machine Poser runs on. `ExPoser.Render.read_file/2`
+fetches the bytes over the connection, by file name or by full path:
+
+```elixir
+{:ok, file} = ExPoser.Render.render()
+{:ok, exr} = ExPoser.Render.read_file(file.name)
+File.write!("shot_01.exr", exr)
+```
+
+The file comes over in pieces of 4 MiB, one request each (`:chunk` sets
+the size, up to 16 MiB). At 320×240 the live tests saw a 64 KB FireFly
+EXR and a 3 MB SuperFly one. `ExPoser.Render.files/1` lists the render
+folder (name, size and time of each file), and
+`ExPoser.Render.cache_location/1` gives its path.
+
+Only files directly in the render folder can be read. Anything else is
+refused before it is opened:
+
+```elixir
+ExPoser.Render.read_file("..\\x")
+#=> {:error, %ExPoser.Error{kind: :python, class: "PermissionError", ...}}
+```
+
+ExPoser doesn't rename, move, convert or delete files. Naming shots,
+converting EXR to another format and clearing out old renders are up to
+the application. Old renders stay in Poser's render folder until something
+removes them.
+
+### Named copies with `save_image`
+
+`ExPoser.Render.save_image/3` is Poser's `SaveImage`. It writes the last
+render, at the render size, as a `"bmp"`, `"jpg"`, `"pct"`, `"png"` or
+`"tif"` file under the name given, and a PNG keeps the alpha channel. To
+fetch the copy, save it into the render folder:
+
+```elixir
+{:ok, folder} = ExPoser.Render.cache_location()
+ExPoser.Render.save_image("png", folder <> "\\shot_01.png")
+#=> {:ok, :ok}
+ExPoser.Render.read_file("shot_01.png")
+#=> {:ok, <<137, 80, 78, 71, 13, 10, 26, 10, ...>>}
+```
+
+`:compression` is an integer (default 0; the quality from 10 to 100 for
+`"jpg"`), or for `"tif"` an atom from `ExPoser.Const.tiff_keys/0`:
+
+```elixir
+ExPoser.Render.save_image("tif", folder <> "\\shot_01.tif", compression: :lzw)
+#=> {:ok, :ok}
+```
+
+### Long renders
+
+`render` waits up to its `:timeout`: 30 minutes by default, and
+`:infinity` is allowed. Poser's main thread is busy while it renders, so
+other requests wait their turn. The connection's heartbeat is answered on
+another thread and kept answering in 0–2 ms through a SuperFly render in
+the probes, so a long render doesn't drop the connection.
+
+If the wait times out or the connection drops anyway, `render` returns
+that error, but Poser goes on rendering and the file still lands in the
+render folder. `ExPoser.Render.files/1` finds it: the names sort by time.
+
+Keep a render pipeline sequential: one render at a time, and nothing else
+changing the scene (another process, or someone in Poser's window) until
+`render` returns. A second render in the same window would add a second
+file, and `render` would return `:ambiguous`.
+
+### An older add-on
+
+`render`, `files` and `read_file` use two operations that older add-ons
+don't have. An add-on deployed before them answers with an error that
+says so:
+
+```elixir
+ExPoser.Render.files()
+#=> {:error, %ExPoser.Error{kind: :bad_request,
+#=>   message: "the Poser add-on is too old for this call: redeploy it (scripts/deploy_addon.sh) and restart Poser"}}
+```
