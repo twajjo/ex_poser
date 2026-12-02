@@ -140,6 +140,42 @@ defmodule ExPoser.RenderTest do
     assert {:ok, ^bytes} = Render.read_file(Path.join(folder, name), server: c)
   end
 
+  test "render returns the file it added", %{c: c} do
+    assert {:ok, %{path: path, name: name, size: size}} = Render.render(server: c)
+    assert byte_size(File.read!(path)) == size
+    assert [%{name: ^name}] = Render.files!(server: c)
+    assert_no_handles(c)
+  end
+
+  test "render takes a timeout", %{c: c} do
+    assert {:ok, %{}} = Render.render(timeout: :infinity, server: c)
+    assert_raise ArgumentError, fn -> Render.render(timeout: :soon, server: c) end
+    assert_no_handles(c)
+  end
+
+  test "render with no new file is not_found", %{c: c} do
+    fake_render_files(c, 0)
+    assert {:error, %Error{kind: :not_found, message: message}} = Render.render(server: c)
+    assert message =~ "the render added no file to"
+    assert_no_handles(c)
+  end
+
+  test "render with two new files is ambiguous", %{c: c} do
+    fake_render_files(c, 2)
+
+    assert {:error, %Error{kind: :ambiguous, details: %{files: [%{name: _}, %{name: _}]}}} =
+             Render.render(server: c)
+
+    assert_no_handles(c)
+  end
+
+  test "render! returns the file or raises", %{c: c} do
+    assert %{name: _} = Render.render!(server: c)
+    fake_render_files(c, 0)
+    assert_raise Error, fn -> Render.render!(server: c) end
+    assert_no_handles(c)
+  end
+
   test "set round-trips each kind", %{c: c} do
     attrs = %{
       engine: :superfly,
@@ -196,10 +232,22 @@ defmodule ExPoser.RenderTest do
     assert_no_handles(c)
   end
 
+  test "two renders give two files", %{c: c} do
+    first = Render.render!(server: c)
+    second = Render.render!(server: c)
+    assert first.name != second.name
+    assert length(Render.files!(server: c)) == 2
+    assert_no_handles(c)
+  end
+
   defp assert_no_handles(c), do: assert({:ok, %{"handles" => 0}} = Client.stats(server: c))
 
   defp fake_none_getters(c, on) do
     Batch.new() |> Batch.call(:scene, "SetFakeNoneGetters", [on]) |> Batch.run!(server: c)
+  end
+
+  defp fake_render_files(c, n) do
+    Batch.new() |> Batch.call(:scene, "SetFakeRenderFiles", [n]) |> Batch.run!(server: c)
   end
 
   defp scene_render(c) do
