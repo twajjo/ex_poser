@@ -57,6 +57,14 @@ defmodule ExPoser.RenderTest do
     assert_no_handles(c)
   end
 
+  test "files and read_file check their arguments before any request", %{c: c} do
+    before = Client.request_count(server: c)
+    assert_raise ArgumentError, fn -> Render.files(timeout: -1, server: c) end
+    assert_raise ArgumentError, fn -> Render.read_file("x", timeout: :soon, server: c) end
+    assert_raise ArgumentError, fn -> Render.read_file(<<0xFF>>, server: c) end
+    assert Client.request_count(server: c) == before
+  end
+
   test "files lists the render folder", %{c: c} do
     assert {:ok, []} = Render.files(server: c)
     assert scene_render(c) == [0]
