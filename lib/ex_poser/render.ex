@@ -31,9 +31,10 @@ defmodule ExPoser.Render do
       true
   """
 
-  alias ExPoser.{Batch, Client, Error, Ref, Settings}
+  alias ExPoser.{Batch, Client, Const, Error, Ref, Settings}
 
   @default_chunk 4 * 1024 * 1024
+  @image_formats ~w(bmp jpg pct png tif)
   @max_chunk 16 * 1024 * 1024
   @render_timeout 1_800_000
   @redeploy "the Poser add-on is too old for this call: " <>
@@ -244,6 +245,46 @@ defmodule ExPoser.Render do
   @spec render!(keyword()) :: %{path: String.t(), name: String.t(), size: non_neg_integer()}
   def render!(opts \\ []), do: opts |> render() |> Ref.unwrap!()
 
+  @doc group: "Rendering"
+  @doc """
+  Saves the last render as an image at `path` (Poser's `SaveImage`), at the
+  render size. A PNG keeps the alpha channel. `format` is one of `"bmp"`,
+  `"jpg"`, `"pct"`, `"png"` or `"tif"`.
+
+  `path` is on Poser's machine. To fetch the copy with `read_file/2`, save
+  it into the render folder (`cache_location/1`).
+
+  Options: `:compression`, `:server`, `:timeout`. `:compression` is an
+  integer (default 0; the quality from 10 to 100 for `"jpg"`), or for
+  `"tif"` an atom from `ExPoser.Const.tiff_keys/0`, such as `:lzw`. A bad
+  format, path or compression raises `ArgumentError` before any request.
+
+  ## Examples
+
+      ExPoser.Render.save_image("png", "F:\\\\ProgramData\\\\Poser14\\\\RenderCache\\\\shot_01.png")
+      #=> {:ok, :ok}
+      ExPoser.Render.save_image("tif", "C:\\\\renders\\\\shot_01.tif", compression: :lzw)
+      #=> {:ok, :ok}
+  """
+  @spec save_image(String.t(), String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def save_image(format, path, opts \\ []) do
+    opts = Keyword.validate!(opts, [:server, :timeout, compression: 0])
+    {compression, opts} = Keyword.pop!(opts, :compression)
+    check_image_format!(format)
+    check_path!(path)
+    code = compression_code!(format, compression)
+
+    with {:ok, _} <-
+           Batch.new() |> Batch.call(:scene, "SaveImage", [format, path, code]) |> Batch.run(opts),
+         do: {:ok, :ok}
+  end
+
+  @doc group: "Rendering"
+  @doc "Like `save_image/3`, but returns `:ok` and raises `ExPoser.Error` on failure."
+  @spec save_image!(String.t(), String.t(), keyword()) :: :ok
+  def save_image!(format, path, opts \\ []),
+    do: format |> save_image(path, opts) |> Ref.unwrap!()
+
   @doc group: "Settings"
   @doc """
   Sets several render settings (`set(%{key => value})`), in one batch.
@@ -370,6 +411,19 @@ defmodule ExPoser.Render do
     raise ArgumentError, "chunk must be an integer from 1 to #{@max_chunk}, got #{inspect(chunk)}"
   end
 
+  defp check_image_format!(format) when format in @image_formats, do: :ok
+
+  defp check_image_format!(format) do
+    raise ArgumentError,
+          "format must be one of #{inspect(@image_formats)}, got #{inspect(format)}"
+  end
+
+  defp check_path!(path) when is_binary(path), do: :ok
+
+  defp check_path!(path) do
+    raise ArgumentError, "path must be a string, got #{inspect(path)}"
+  end
+
   defp check_timeout!(timeout)
        when timeout == :infinity or (is_integer(timeout) and timeout >= 0),
        do: :ok
@@ -377,6 +431,23 @@ defmodule ExPoser.Render do
   defp check_timeout!(timeout) do
     raise ArgumentError,
           "timeout must be a whole number of milliseconds or :infinity, got #{inspect(timeout)}"
+  end
+
+  defp compression_code!(_format, code) when is_integer(code), do: code
+
+  defp compression_code!("tif", key) when is_atom(key) do
+    if key in Const.tiff_keys() do
+      Const.tiff(key)
+    else
+      raise ArgumentError,
+            "TIFF compression must be one of #{inspect(Const.tiff_keys())}, got #{inspect(key)}"
+    end
+  end
+
+  defp compression_code!(_format, compression) do
+    raise ArgumentError,
+          "compression must be an integer (or, for \"tif\", a key from " <>
+            "ExPoser.Const.tiff_keys/0), got #{inspect(compression)}"
   end
 
   defp file_entry({name, size, mtime}),

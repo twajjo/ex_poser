@@ -176,6 +176,44 @@ defmodule ExPoser.RenderTest do
     assert_no_handles(c)
   end
 
+  test "save_image checks its arguments before any request", %{c: c} do
+    before = Client.request_count(server: c)
+    assert_raise ArgumentError, fn -> Render.save_image("gif", "x.gif", server: c) end
+    assert_raise ArgumentError, fn -> Render.save_image("png", ~c"x.png", server: c) end
+
+    assert_raise ArgumentError, fn ->
+      Render.save_image("png", "x.png", compression: :lzw, server: c)
+    end
+
+    assert_raise ArgumentError, fn ->
+      Render.save_image("tif", "x.tif", compression: :nope, server: c)
+    end
+
+    assert_raise ArgumentError, fn ->
+      Render.save_image("jpg", "x.jpg", compression: "high", server: c)
+    end
+
+    assert Client.request_count(server: c) == before
+  end
+
+  test "save_image takes a TIFF compression atom", %{c: c} do
+    path = Path.join(Render.cache_location!(server: c), "copy.tif")
+    assert {:ok, :ok} = Render.save_image("tif", path, compression: :lzw, server: c)
+    assert last_save_image(c) == {"tif", path, 16_384}
+    assert_no_handles(c)
+  end
+
+  test "save_image writes a named copy", %{c: c} do
+    path = Path.join(Render.cache_location!(server: c), "copy.png")
+    assert {:ok, :ok} = Render.save_image("png", path, server: c)
+    assert last_save_image(c) == {"png", path, 0}
+    assert {:ok, bytes} = Render.read_file("copy.png", server: c)
+    assert bytes == File.read!(path)
+    assert Render.save_image!("jpg", path, compression: 90, server: c) == :ok
+    assert last_save_image(c) == {"jpg", path, 90}
+    assert_no_handles(c)
+  end
+
   test "set round-trips each kind", %{c: c} do
     attrs = %{
       engine: :superfly,
@@ -248,6 +286,11 @@ defmodule ExPoser.RenderTest do
 
   defp fake_render_files(c, n) do
     Batch.new() |> Batch.call(:scene, "SetFakeRenderFiles", [n]) |> Batch.run!(server: c)
+  end
+
+  defp last_save_image(c) do
+    [args] = Batch.new() |> Batch.call(:scene, "FakeLastSaveImage") |> Batch.run!(server: c)
+    args
   end
 
   defp scene_render(c) do
