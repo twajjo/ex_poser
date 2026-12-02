@@ -18,18 +18,24 @@ defmodule ExPoser.Render do
   `:sketch` or `:superfly`. A renderer code ExPoser doesn't know reads back
   as an integer, and an integer is passed through when set.
 
-  Poser writes each render to a file in its render folder.
-  `cache_location/1`, `files/1` and `read_file/2` find and fetch those
-  files. Nothing else in that folder or outside it can be read.
+  `render/1` runs Poser's `Render()` with the current settings, waits for
+  it to finish, and returns the file it wrote to Poser's render folder.
+  Poser's main thread is busy while it renders, so other requests wait.
+  Don't change the scene from elsewhere (another process or Poser's own
+  window) until `render/1` returns.
+
+  `cache_location/1`, `files/1` and `read_file/2` find and fetch the files
+  in the render folder. Nothing outside that folder can be read.
 
       iex> :engine in ExPoser.Render.props()
       true
   """
 
-  alias ExPoser.{Client, Error, Ref, Settings}
+  alias ExPoser.{Batch, Client, Error, Ref, Settings}
 
   @default_chunk 4 * 1024 * 1024
   @max_chunk 16 * 1024 * 1024
+  @render_timeout 1_800_000
   @redeploy "the Poser add-on is too old for this call: " <>
               "redeploy it (scripts/deploy_addon.sh) and restart Poser"
 
@@ -195,6 +201,49 @@ defmodule ExPoser.Render do
   @spec read_file!(String.t(), keyword()) :: binary()
   def read_file!(name, opts \\ []), do: name |> read_file(opts) |> Ref.unwrap!()
 
+  @doc group: "Rendering"
+  @doc """
+  Renders the scene with the current settings, waits for the render to
+  finish, and returns the file Poser added to its render folder:
+  `%{path: full_path, name: file_name, size: bytes}`. Fetch its bytes with
+  `read_file/2`.
+
+  It lists the folder, renders, and lists it again. If no file is new or
+  changed, the error is `:not_found`. If several are, it is `:ambiguous`,
+  with them in `details.files`. It never guesses.
+
+  Options: `:server`, and `:timeout` for the render (default 30 minutes,
+  `:infinity` allowed). If the wait times out or the connection drops,
+  Poser goes on rendering and the file still lands in the folder, where
+  `files/1` finds it.
+
+  ## Examples
+
+      ExPoser.Render.render()
+      #=> {:ok, %{path: "F:\\\\ProgramData\\\\Poser14\\\\RenderCache\\\\2026-11-30_20h22m05s.exr",
+      #=>         name: "2026-11-30_20h22m05s.exr", size: 3145728}}
+  """
+  @spec render(keyword()) ::
+          {:ok, %{path: String.t(), name: String.t(), size: non_neg_integer()}}
+          | {:error, Error.t()}
+  def render(opts \\ []) do
+    opts = Keyword.validate!(opts, [:server, timeout: @render_timeout])
+    check_timeout!(opts[:timeout])
+    server = Keyword.take(opts, [:server])
+
+    with {:ok, folder} <- cache_location(server),
+         {:ok, before} <- files(server),
+         {:ok, _} <- Batch.new() |> Batch.call(:scene, "Render") |> Batch.run(opts),
+         {:ok, now} <- files(server) do
+      rendered_file(now -- before, folder)
+    end
+  end
+
+  @doc group: "Rendering"
+  @doc "Like `render/1`, but returns the file's map and raises `ExPoser.Error` on failure."
+  @spec render!(keyword()) :: %{path: String.t(), name: String.t(), size: non_neg_integer()}
+  def render!(opts \\ []), do: opts |> render() |> Ref.unwrap!()
+
   @doc group: "Settings"
   @doc """
   Sets several render settings (`set(%{key => value})`), in one batch.
@@ -321,6 +370,15 @@ defmodule ExPoser.Render do
     raise ArgumentError, "chunk must be an integer from 1 to #{@max_chunk}, got #{inspect(chunk)}"
   end
 
+  defp check_timeout!(timeout)
+       when timeout == :infinity or (is_integer(timeout) and timeout >= 0),
+       do: :ok
+
+  defp check_timeout!(timeout) do
+    raise ArgumentError,
+          "timeout must be a whole number of milliseconds or :infinity, got #{inspect(timeout)}"
+  end
+
   defp file_entry({name, size, mtime}),
     do: %{name: name, size: size, mtime: DateTime.from_unix!(mtime)}
 
@@ -336,5 +394,23 @@ defmodule ExPoser.Render do
       error ->
         error
     end
+  end
+
+  # The path uses the folder's own separator: Poser's folder is a Windows path.
+  defp rendered_file([%{name: name, size: size}], folder) do
+    sep = if String.contains?(folder, "\\"), do: "\\", else: "/"
+    {:ok, %{path: String.trim_trailing(folder, sep) <> sep <> name, name: name, size: size}}
+  end
+
+  defp rendered_file([], folder),
+    do: {:error, %Error{kind: :not_found, message: "the render added no file to #{folder}"}}
+
+  defp rendered_file(files, folder) do
+    {:error,
+     %Error{
+       kind: :ambiguous,
+       message: "the render added #{length(files)} files to #{folder}",
+       details: %{files: files}
+     }}
   end
 end
