@@ -23,6 +23,8 @@ defmodule ExPoser.DocumentTest do
     assert_raise ArgumentError, fn -> Document.open("x.pz3", discard: 1, server: c) end
     assert_raise ArgumentError, fn -> Document.close(discard: "yes", server: c) end
     assert_raise ArgumentError, fn -> Document.close(nope: 1, server: c) end
+    assert_raise ArgumentError, fn -> Document.save(nil) end
+    assert_raise ArgumentError, fn -> Document.save(:x) end
     assert Client.request_count(server: c) == before
   end
 

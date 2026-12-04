@@ -172,6 +172,11 @@ defmodule ExPoser.Document do
     call_document("SaveDocument", [], opts)
   end
 
+  def save(other) do
+    raise ArgumentError,
+          "save takes a path (a string) or options (a keyword list), got #{inspect(other)}"
+  end
+
   @doc """
   Saves the document as `path`, on Poser's machine (Poser's
   `SaveDocument(path)`). That file becomes the document's path.
