@@ -8,6 +8,7 @@ import sys
 import time
 import types
 
+import fake_documents
 import fake_materials
 import fake_options
 import fake_render
@@ -362,8 +363,9 @@ class FigureType(fake_materials.MaterialHolder):
         raise error("Figure has no actor by that name")
 
 
-class SceneType(fake_render.RenderSettings):
-    def __init__(self):
+class SceneType(fake_render.RenderSettings, fake_documents.Document):
+    def __init__(self, document_path=None):
+        self._document_path = document_path
         self._frame = 0
         self._init_render_settings()
         frame = self.Frame
@@ -492,11 +494,14 @@ def install():
         return LinkType(0)
 
     def NewScene():
-        state["scene"] = SceneType()
-        mod.on_new_scene()
+        replace_scene(None)
 
     def RenderCacheLocation():
         return fake_render.render_folder()
+
+    def replace_scene(document_path):
+        state["scene"] = SceneType(document_path)
+        mod.on_new_scene()
 
     mod.Scene, mod.AppVersion, mod.Sleep = Scene, AppVersion, Sleep
     mod.SleepThenScene, mod.Cyclic, mod.NewScene = SleepThenScene, Cyclic, NewScene
@@ -523,6 +528,7 @@ def install():
             setattr(mod, _name, getattr(fake_materials, _name))
     mod.kParmCodeXTRAN = 1
     mod.kParmCodeFOCAL = 12
+    fake_documents.install(mod, replace_scene)
     sys.modules["poser"] = mod
     return mod
 
