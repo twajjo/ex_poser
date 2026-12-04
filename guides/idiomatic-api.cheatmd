@@ -310,6 +310,27 @@ File.write!("shot_01.exr", exr)
 # it or fetch its bytes
 ```
 
+## Open a scene file
+{: .col-2}
+
+### Idiomatic
+
+```elixir
+# one request: drop unsaved changes, then open
+:ok = ExPoser.Document.open!(path, discard: true)
+ExPoser.Document.path!()
+# "C:\\scenes\\shot_01.pz3"
+```
+
+### ExPoser.Api
+
+```elixir
+# two requests: something can change the
+# scene between them
+{:ok, nil} = ExPoser.Api.close_document(discard_changes: 1)
+{:ok, nil} = ExPoser.Api.open_document(path)
+```
+
 ## Get a handle
 {: .col-2}
 
