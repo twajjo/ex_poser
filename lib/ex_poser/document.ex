@@ -2,7 +2,7 @@ defmodule ExPoser.Document do
   @moduledoc """
   Poser's document: start a new scene, open, save, close or revert a scene
   file, and read the open file's path. Each function wraps one PoserPython
-  call, named in its doc.
+  call, named in its doc. [Documents](documents.md) has the whole picture.
 
   ## The "Save scene?" dialog
 
@@ -37,6 +37,10 @@ defmodule ExPoser.Document do
   it is `CloseDocument(0)`, which shows the "Save scene?" dialog if there
   are unsaved changes. With `discard: true` it is `CloseDocument(1)`,
   which drops them.
+
+  Either way, Poser then has no usable scene: every scene call, `path/1`
+  included, gives `%ExPoser.Error{kind: :python, message: "Invalid Scene
+  object"}` until `new/1` or `open/2`.
 
   ## Examples
 

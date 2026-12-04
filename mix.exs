@@ -38,6 +38,7 @@ defmodule ExPoser.MixProject do
         "guides/lights-and-cameras.md",
         "guides/materials.md",
         "guides/rendering.md",
+        "guides/documents.md",
         "guides/errors.md",
         "guides/generated-api.md",
         "guides/idiomatic-api.cheatmd",
@@ -54,6 +55,7 @@ defmodule ExPoser.MixProject do
           "guides/lights-and-cameras.md",
           "guides/materials.md",
           "guides/rendering.md",
+          "guides/documents.md",
           "guides/errors.md",
           "guides/generated-api.md"
         ],
@@ -81,6 +83,7 @@ defmodule ExPoser.MixProject do
           ExPoser.Render,
           ExPoser.FireFly,
           ExPoser.SuperFly,
+          ExPoser.Document,
           ExPoser.Parameter,
           ExPoser.Batch
         ],
