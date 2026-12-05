@@ -4,6 +4,7 @@ Class names match Poser's so the handle table and the strict policy see the
 same names they would inside Poser.
 """
 
+import fake_library
 
 
 def _error(message):
@@ -235,7 +236,7 @@ _NUMBERS = {"BumpStrength": 1.0, "ReflectionStrength": 0.0, "TransparencyMin": 0
             "TransparencyMax": 0.0, "TransparencyExpo": 0.0, "Ns": 50.0}
 
 
-class MaterialType(object):
+class MaterialType(fake_library.MaterialLibrary):
     def __init__(self, name, ext_name=None):
         self._name = name
         self._ext = name if ext_name is None else ext_name

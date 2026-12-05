@@ -9,6 +9,7 @@ import time
 import types
 
 import fake_documents
+import fake_library
 import fake_materials
 import fake_options
 import fake_render
@@ -124,7 +125,7 @@ class GeomType(object):
         self._positions = positions
 
 
-class ActorType(fake_materials.MaterialHolder):
+class ActorType(fake_materials.MaterialHolder, fake_library.ActorLibrary):
     def __init__(self, name, internal=None, scene_frame=lambda: 0, body_part=True, kind=None):
         self._materials = []
         self._name = name
@@ -404,7 +405,7 @@ class FigureType(fake_materials.MaterialHolder):
         raise error("Figure has no actor by that name")
 
 
-class SceneType(fake_render.RenderSettings, fake_documents.Document):
+class SceneType(fake_render.RenderSettings, fake_documents.Document, fake_library.SceneLibrary):
     def __init__(self, document_path=None):
         self._document_path = document_path
         self._frame = 0
@@ -431,6 +432,7 @@ class SceneType(fake_render.RenderSettings, fake_documents.Document):
         self._background = fake_materials.seed_background_tree()
         for a in self._actors:
             a._scene = self
+        self._init_library()
 
     def Frame(self):
         return self._frame
@@ -570,6 +572,7 @@ def install():
     mod.kParmCodeXTRAN = 1
     mod.kParmCodeFOCAL = 12
     fake_documents.install(mod, replace_scene)
+    fake_library.install(mod)
     sys.modules["poser"] = mod
     return mod
 
