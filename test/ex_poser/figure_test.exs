@@ -12,12 +12,12 @@ defmodule ExPoser.FigureTest do
     %{c: start_client(server.session)}
   end
 
-  test "actors lists the body parts with their figure", %{c: c} do
-    assert {:ok, [%Actor{figure: @fig, internal: "hip"}, _, _] = parts} =
-             Figure.actors(@fig, server: c)
+  test "a missing figure is not_found from actor", %{c: c} do
+    ghost = %Figure{internal: "ghost", name: "ghost"}
 
-    assert Enum.map(parts, & &1.internal) == ["hip", "chest", "ünïcode 頭"]
-    assert [_, _, _] = Figure.actors!(@fig, server: c)
+    assert {:error, %Error{kind: :not_found, details: %{path: [figure: "ghost"]}}} =
+             Figure.actor(ghost, "hip", server: c)
+
     assert_no_handles(c)
   end
 
@@ -33,41 +33,13 @@ defmodule ExPoser.FigureTest do
     assert_no_handles(c)
   end
 
-  test "a missing figure is not_found from actor", %{c: c} do
-    ghost = %Figure{internal: "ghost", name: "ghost"}
+  test "actors lists the body parts with their figure", %{c: c} do
+    assert {:ok, [%Actor{figure: @fig, internal: "hip"}, _, _] = parts} =
+             Figure.actors(@fig, server: c)
 
-    assert {:error, %Error{kind: :not_found, details: %{path: [figure: "ghost"]}}} =
-             Figure.actor(ghost, "hip", server: c)
-
+    assert Enum.map(parts, & &1.internal) == ["hip", "chest", "ünïcode 頭"]
+    assert [_, _, _] = Figure.actors!(@fig, server: c)
     assert_no_handles(c)
-  end
-
-  test "parameter composes actor and parameter lookups", %{c: c} do
-    assert {:ok, %Parameter{internal: "xtran", actor: %Actor{internal: "hip"}}} =
-             Figure.parameter(@fig, "hip", "xtran", server: c)
-
-    assert %Parameter{internal: "xtran"} = Figure.parameter!(@fig, "hip", "xTran", server: c)
-    assert {:error, %Error{kind: :not_found}} = Figure.parameter(@fig, "hip", "zz", server: c)
-    assert {:error, %Error{kind: :not_found}} = Figure.parameter(@fig, "zz", "xtran", server: c)
-    assert_no_handles(c)
-  end
-
-  test "handle returns a live handle the caller releases", %{c: c} do
-    assert {:ok, %Handle{} = h} = Figure.handle(@fig, server: c)
-    assert {:ok, "figure 1"} = Client.invoke(h, "InternalName", [], server: c)
-    {:ok, _} = Client.release([h], server: c)
-
-    h2 = Figure.handle!(@fig, server: c)
-    {:ok, _} = Client.release([h2], server: c)
-
-    assert {:error, %Error{kind: :not_found}} =
-             Figure.handle(%Figure{internal: "zz", name: "zz"}, server: c)
-
-    assert_no_handles(c)
-  end
-
-  test "unknown options raise", %{c: c} do
-    assert_raise ArgumentError, fn -> Figure.actors(@fig, server: c, bogus: 1) end
   end
 
   test "bad keys and values raise before any request", %{c: c} do
@@ -89,14 +61,38 @@ defmodule ExPoser.FigureTest do
     assert Client.request_count(server: c) == before
   end
 
+  test "get of a missing figure is not_found", %{c: c} do
+    ghost = %Figure{internal: "ghost", name: "ghost"}
+    assert {:error, %Error{kind: :not_found}} = Figure.get(ghost, :visible, server: c)
+    assert_no_handles(c)
+  end
+
   test "get reads visible as a boolean", %{c: c} do
     assert Figure.get(@fig, :visible, server: c) == {:ok, true}
     assert_no_handles(c)
   end
 
-  test "get of a missing figure is not_found", %{c: c} do
-    ghost = %Figure{internal: "ghost", name: "ghost"}
-    assert {:error, %Error{kind: :not_found}} = Figure.get(ghost, :visible, server: c)
+  test "handle returns a live handle the caller releases", %{c: c} do
+    assert {:ok, %Handle{} = h} = Figure.handle(@fig, server: c)
+    assert {:ok, "figure 1"} = Client.invoke(h, "InternalName", [], server: c)
+    {:ok, _} = Client.release([h], server: c)
+
+    h2 = Figure.handle!(@fig, server: c)
+    {:ok, _} = Client.release([h2], server: c)
+
+    assert {:error, %Error{kind: :not_found}} =
+             Figure.handle(%Figure{internal: "zz", name: "zz"}, server: c)
+
+    assert_no_handles(c)
+  end
+
+  test "parameter composes actor and parameter lookups", %{c: c} do
+    assert {:ok, %Parameter{internal: "xtran", actor: %Actor{internal: "hip"}}} =
+             Figure.parameter(@fig, "hip", "xtran", server: c)
+
+    assert %Parameter{internal: "xtran"} = Figure.parameter!(@fig, "hip", "xTran", server: c)
+    assert {:error, %Error{kind: :not_found}} = Figure.parameter(@fig, "hip", "zz", server: c)
+    assert {:error, %Error{kind: :not_found}} = Figure.parameter(@fig, "zz", "xtran", server: c)
     assert_no_handles(c)
   end
 
@@ -113,6 +109,10 @@ defmodule ExPoser.FigureTest do
     assert Figure.get(@fig, :visible, server: c) == {:ok, false}
     assert Figure.set!(@fig, %{visible: true}, server: c) == :ok
     assert_no_handles(c)
+  end
+
+  test "unknown options raise", %{c: c} do
+    assert_raise ArgumentError, fn -> Figure.actors(@fig, server: c, bogus: 1) end
   end
 
   defp assert_no_handles(c), do: assert({:ok, %{"handles" => 0}} = Client.stats(server: c))
