@@ -70,5 +70,50 @@ defmodule ExPoser.FigureTest do
     assert_raise ArgumentError, fn -> Figure.actors(@fig, server: c, bogus: 1) end
   end
 
+  test "bad keys and values raise before any request", %{c: c} do
+    before = Client.request_count(server: c)
+
+    assert_raise ArgumentError, "unknown figure property :nope", fn ->
+      Figure.get(@fig, :nope, server: c)
+    end
+
+    assert_raise ArgumentError, "unknown figure property :nope", fn ->
+      Figure.set(@fig, :nope, true, server: c)
+    end
+
+    assert_raise ArgumentError, ~s(visible must be true or false, got "yes"), fn ->
+      Figure.set(@fig, :visible, "yes", server: c)
+    end
+
+    assert_raise ArgumentError, fn -> Figure.set(@fig, %{visible: 0}, server: c) end
+    assert Client.request_count(server: c) == before
+  end
+
+  test "get reads visible as a boolean", %{c: c} do
+    assert Figure.get(@fig, :visible, server: c) == {:ok, true}
+    assert_no_handles(c)
+  end
+
+  test "get of a missing figure is not_found", %{c: c} do
+    ghost = %Figure{internal: "ghost", name: "ghost"}
+    assert {:error, %Error{kind: :not_found}} = Figure.get(ghost, :visible, server: c)
+    assert_no_handles(c)
+  end
+
+  test "props lists visible" do
+    assert Figure.props() == [:visible]
+  end
+
+  test "set writes visible", %{c: c} do
+    assert Figure.set(@fig, :visible, false, server: c) == {:ok, :ok}
+    assert Figure.get(@fig, :visible, server: c) == {:ok, false}
+    assert Figure.set!(@fig, :visible, true, server: c) == :ok
+    assert Figure.get!(@fig, :visible, server: c) == true
+    assert Figure.set(@fig, %{visible: false}, server: c) == {:ok, :ok}
+    assert Figure.get(@fig, :visible, server: c) == {:ok, false}
+    assert Figure.set!(@fig, %{visible: true}, server: c) == :ok
+    assert_no_handles(c)
+  end
+
   defp assert_no_handles(c), do: assert({:ok, %{"handles" => 0}} = Client.stats(server: c))
 end

@@ -23,8 +23,9 @@ defmodule ExPoser.Figure do
       {:ok, parts} = ExPoser.Figure.actors(fig)
       {:ok, arm} = ExPoser.Figure.actor(fig, "Left Forearm")
       {:ok, bend} = ExPoser.Figure.parameter(fig, "Left Forearm", "Bend")
+      {:ok, :ok} = ExPoser.Figure.set(fig, :visible, false)
 
-  See [Posing](posing.md).
+  See [Posing](posing.md) and [Rendering](rendering.md).
   """
 
   @enforce_keys [:internal, :name]
@@ -32,7 +33,13 @@ defmodule ExPoser.Figure do
 
   @type t :: %__MODULE__{internal: String.t(), name: String.t()}
 
+  @typedoc "A property key; `props/0` lists them."
+  @type prop :: :visible
+
   alias ExPoser.{Actor, Batch, Error, Material, Parameter, Ref}
+
+  # Properties: atom key => {getter, setter}.
+  @props %{visible: {"Visible", "SetVisible"}}
 
   @doc group: "Lookup"
   @doc """
@@ -99,6 +106,36 @@ defmodule ExPoser.Figure do
   """
   @spec actors!(t(), keyword()) :: [Actor.t()]
   def actors!(f, opts \\ []), do: f |> actors(opts) |> Ref.unwrap!()
+
+  @doc group: "Properties"
+  @doc """
+  Reads one property (an atom from `props/0`), true or false. An unknown
+  property raises `ArgumentError`. Options: `:server`, `:timeout`.
+
+  ## Examples
+
+      ExPoser.Figure.get(figure, :visible)
+      #=> {:ok, true}
+  """
+  @spec get(t(), prop(), keyword()) :: {:ok, boolean()} | {:error, Error.t()}
+  def get(%__MODULE__{} = f, key, opts \\ []) when is_atom(key) do
+    {getter, _setter} = prop!(key)
+
+    with {:ok, [v]} <- Batch.new() |> Batch.call(f, getter, []) |> Batch.run(run_opts(opts)),
+         do: {:ok, flag(v)}
+  end
+
+  @doc group: "Properties"
+  @doc """
+  Like `get/3`, but returns the value and raises `ExPoser.Error` on failure.
+
+  ## Examples
+
+      ExPoser.Figure.get!(figure, :visible)
+      #=> true
+  """
+  @spec get!(t(), prop(), keyword()) :: boolean()
+  def get!(f, key, opts \\ []), do: f |> get(key, opts) |> Ref.unwrap!()
 
   @doc group: "Escape hatch"
   @doc """
@@ -216,9 +253,115 @@ defmodule ExPoser.Figure do
   def parameter!(f, actor_name, parm_name, opts \\ []),
     do: f |> parameter(actor_name, parm_name, opts) |> Ref.unwrap!()
 
+  @doc group: "Properties"
+  @doc """
+  The property keys `get/3` and `set/3` take, A to Z: `:visible`, whether
+  the whole figure is shown.
+
+  ## Examples
+
+      ExPoser.Figure.props()
+      #=> [:visible]
+  """
+  @spec props() :: [prop()]
+  def props, do: @props |> Map.keys() |> Enum.sort()
+
+  @doc group: "Properties"
+  @doc """
+  Sets properties (atoms from `props/0`), either one
+  (`set(f, :visible, false)`) or several in one round trip
+  (`set(f, %{visible: false})`). A property takes `true` or `false`. An
+  unknown property or a non-boolean value raises `ArgumentError` before
+  any request. Options: `:server`, `:timeout`.
+
+  ## Examples
+
+      ExPoser.Figure.set(figure, :visible, false)
+      #=> {:ok, :ok}
+      ExPoser.Figure.set(figure, %{visible: true})
+      #=> {:ok, :ok}
+  """
+  @spec set(t(), prop() | %{prop() => boolean()}, boolean() | keyword()) ::
+          {:ok, :ok} | {:error, Error.t()}
+  def set(f, key_or_map, value_or_opts \\ [])
+
+  def set(%__MODULE__{} = f, values, opts) when is_map(values) and is_list(opts),
+    do: set_all(f, Enum.to_list(values), opts)
+
+  def set(%__MODULE__{} = f, key, value) when is_atom(key), do: set(f, key, value, [])
+
+  @doc group: "Properties"
+  @doc """
+  Sets one property; see `set/3`.
+
+  ## Examples
+
+      ExPoser.Figure.set(figure, :visible, false, timeout: 10_000)
+      #=> {:ok, :ok}
+  """
+  @spec set(t(), prop(), boolean(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def set(%__MODULE__{} = f, key, value, opts) when is_atom(key) and is_list(opts),
+    do: set_all(f, [{key, value}], opts)
+
+  @doc group: "Properties"
+  @doc """
+  Like `set/3`, but returns `:ok` and raises `ExPoser.Error` on failure.
+
+  ## Examples
+
+      ExPoser.Figure.set!(figure, :visible, false)
+      #=> :ok
+  """
+  @spec set!(t(), prop() | %{prop() => boolean()}, boolean() | keyword()) :: :ok
+  def set!(f, key_or_map, value_or_opts \\ []),
+    do: f |> set(key_or_map, value_or_opts) |> Ref.unwrap!()
+
+  @doc group: "Properties"
+  @doc """
+  Like `set/4`, but returns `:ok` and raises `ExPoser.Error` on failure.
+
+  ## Examples
+
+      ExPoser.Figure.set!(figure, :visible, false, timeout: 10_000)
+      #=> :ok
+  """
+  @spec set!(t(), prop(), boolean(), keyword()) :: :ok
+  def set!(f, key, value, opts), do: f |> set(key, value, opts) |> Ref.unwrap!()
+
   defp build(f, row), do: %Actor{figure: f, internal: row["InternalName"], name: row["Name"]}
 
+  # Poser takes 1 and 0 for a flag.
+  defp encode!(_key, true), do: 1
+  defp encode!(_key, false), do: 0
+
+  defp encode!(key, value),
+    do: raise(ArgumentError, "#{key} must be true or false, got #{inspect(value)}")
+
+  # Python truthiness: Poser may answer 1/0 or True/False.
+  defp flag(v), do: v not in [0, false, nil]
+
+  defp prop!(key) do
+    case @props do
+      %{^key => pair} -> pair
+      _ -> raise ArgumentError, "unknown figure property #{inspect(key)}"
+    end
+  end
+
   defp run_opts(opts), do: Keyword.validate!(opts, [:server, :timeout])
+
+  # Every pair is checked before the batch is built, so a bad one sends nothing.
+  defp set_all(f, pairs, opts) do
+    calls =
+      Enum.map(pairs, fn {key, value} ->
+        {_getter, setter} = prop!(key)
+        {setter, encode!(key, value)}
+      end)
+
+    batch =
+      Enum.reduce(calls, Batch.new(), fn {setter, arg}, b -> Batch.call(b, f, setter, [arg]) end)
+
+    with {:ok, _} <- Batch.run(batch, run_opts(opts)), do: {:ok, :ok}
+  end
 
   defimpl Inspect do
     def inspect(%{internal: internal}, _opts), do: "#ExPoser.Figure<#{internal}>"
