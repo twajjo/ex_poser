@@ -29,7 +29,12 @@ defmodule ExPoser.Actor do
       {:ok, :ok} = ExPoser.Actor.set(arm, %{"yrot" => 30.0, "xrot" => -10.0})
       {:ok, bend} = ExPoser.Actor.parameter(arm, "Bend")
 
-  See [Posing](posing.md).
+  An atom key is a property instead of a dial: the visibility flags in
+  `props/0`, true or false. A map can mix both.
+
+      {:ok, :ok} = ExPoser.Actor.set(ball, %{visible_in_camera: false, "xtran" => 1.0})
+
+  See [Posing](posing.md) and [Rendering](rendering.md).
   """
 
   @enforce_keys [:internal, :name]
@@ -43,23 +48,53 @@ defmodule ExPoser.Actor do
 
   alias ExPoser.{Batch, Error, Material, Parameter, Ref}
 
+  # Properties: atom key => {getter, setter}.
+  @props %{
+    visible: {"Visible", "SetVisible"},
+    visible_in_render: {"VisibleInRender", "SetVisibleInRender"},
+    visible_in_camera: {"VisibleInCamera", "SetVisibleInCamera"},
+    visible_in_reflections: {"VisibleInReflections", "SetVisibleInReflections"},
+    visible_in_idl: {"VisibleInIDL", "SetVisibleInIDL"}
+  }
+
+  @typedoc "A property key; `props/0` lists them."
+  @type prop ::
+          :visible
+          | :visible_in_render
+          | :visible_in_camera
+          | :visible_in_reflections
+          | :visible_in_idl
+
   @typedoc "A dial value as Poser reports it; NaN and infinities arrive as atoms."
   @type value :: float() | :nan | :infinity | :neg_infinity
 
   @doc group: "Values"
   @doc """
-  Reads one dial's value by internal name. The value is a `t:value/0`.
-  Options: `:server`, `:timeout`.
+  Reads one dial's value by internal name, a `t:value/0`, or one property
+  (an atom from `props/0`), true or false. An unknown property raises
+  `ArgumentError`. Options: `:server`, `:timeout`.
 
   ## Examples
 
       ExPoser.Actor.get(hip, "xtran")
       #=> {:ok, 0.0}
+      ExPoser.Actor.get(hip, :visible)
+      #=> {:ok, true}
   """
-  @spec get(t(), String.t(), keyword()) :: {:ok, value()} | {:error, Error.t()}
-  def get(%__MODULE__{} = a, internal, opts \\ []) when is_binary(internal) do
+  @spec get(t(), String.t() | prop(), keyword()) ::
+          {:ok, value() | boolean()} | {:error, Error.t()}
+  def get(a, key, opts \\ [])
+
+  def get(%__MODULE__{} = a, internal, opts) when is_binary(internal) do
     with {:ok, [v]} <- Batch.new() |> Batch.get(parm(a, internal)) |> Batch.run(run_opts(opts)),
          do: {:ok, v}
+  end
+
+  def get(%__MODULE__{} = a, key, opts) when is_atom(key) do
+    {getter, _setter} = prop!(key)
+
+    with {:ok, [v]} <- Batch.new() |> Batch.call(a, getter, []) |> Batch.run(run_opts(opts)),
+         do: {:ok, flag(v)}
   end
 
   @doc group: "Values"
@@ -71,7 +106,7 @@ defmodule ExPoser.Actor do
       ExPoser.Actor.get!(hip, "xtran")
       #=> 0.0
   """
-  @spec get!(t(), String.t(), keyword()) :: value()
+  @spec get!(t(), String.t() | prop(), keyword()) :: value() | boolean()
   def get!(a, internal, opts \\ []), do: a |> get(internal, opts) |> Ref.unwrap!()
 
   @doc group: "Escape hatch"
@@ -235,10 +270,33 @@ defmodule ExPoser.Actor do
 
   @doc group: "Values"
   @doc """
-  Sets dials by internal name, either one (`set(a, "xtran", 1.0)`) or several
-  in one round trip (`set(a, %{"xtran" => 1.0, "ytran" => 2.0})`). Integers are
-  sent as floats. Poser keys each value at the current frame. Options:
-  `:server`, `:timeout`.
+  The property keys `get/3` and `set/3` take, A to Z: the visibility flags.
+
+  - `:visible`: shown at all.
+  - `:visible_in_render`: appears in the render.
+  - `:visible_in_camera`: the camera sees it; it can still cast shadows and
+    show in reflections.
+  - `:visible_in_reflections`: shows in reflections.
+  - `:visible_in_idl`: counts in indirect lighting (IDL).
+
+  ## Examples
+
+      ExPoser.Actor.props()
+      #=> [:visible, :visible_in_camera, :visible_in_idl, :visible_in_reflections,
+      #=>  :visible_in_render]
+  """
+  @spec props() :: [prop()]
+  def props, do: @props |> Map.keys() |> Enum.sort()
+
+  @doc group: "Values"
+  @doc """
+  Sets dials by internal name or properties (atoms from `props/0`), either
+  one (`set(a, "xtran", 1.0)`, `set(a, :visible, false)`) or several in one
+  round trip (`set(a, %{"xtran" => 1.0, visible: false})`). Integers are
+  sent to dials as floats, and Poser keys each dial value at the current
+  frame. A property takes `true` or `false`. An unknown property or a
+  non-boolean property value raises `ArgumentError` before any request.
+  Options: `:server`, `:timeout`.
 
   ## Examples
 
@@ -246,9 +304,14 @@ defmodule ExPoser.Actor do
       #=> {:ok, :ok}
       ExPoser.Actor.set(hip, %{"xtran" => 0.25, "ytran" => 1})
       #=> {:ok, :ok}
+      ExPoser.Actor.set(ball, :visible_in_camera, false)
+      #=> {:ok, :ok}
   """
-  @spec set(t(), String.t() | %{String.t() => number()}, number() | keyword()) ::
-          {:ok, :ok} | {:error, Error.t()}
+  @spec set(
+          t(),
+          String.t() | prop() | %{(String.t() | prop()) => number() | boolean()},
+          number() | boolean() | keyword()
+        ) :: {:ok, :ok} | {:error, Error.t()}
   def set(a, name_or_map, value_or_opts \\ [])
 
   def set(%__MODULE__{} = a, values, opts) when is_map(values) and is_list(opts),
@@ -257,19 +320,25 @@ defmodule ExPoser.Actor do
   def set(%__MODULE__{} = a, internal, value) when is_binary(internal) and is_number(value),
     do: set(a, internal, value, [])
 
+  def set(%__MODULE__{} = a, key, value) when is_atom(key), do: set(a, key, value, [])
+
   @doc group: "Values"
   @doc """
-  Sets one dial; see `set/3`.
+  Sets one dial or property; see `set/3`.
 
   ## Examples
 
       ExPoser.Actor.set(hip, "xtran", 0.25, timeout: 10_000)
       #=> {:ok, :ok}
   """
-  @spec set(t(), String.t(), number(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  @spec set(t(), String.t() | prop(), number() | boolean(), keyword()) ::
+          {:ok, :ok} | {:error, Error.t()}
   def set(%__MODULE__{} = a, internal, value, opts)
       when is_binary(internal) and is_number(value) and is_list(opts),
       do: set_all(a, [{internal, value}], opts)
+
+  def set(%__MODULE__{} = a, key, value, opts) when is_atom(key) and is_list(opts),
+    do: set_all(a, [{key, value}], opts)
 
   @doc group: "Values"
   @doc """
@@ -280,7 +349,11 @@ defmodule ExPoser.Actor do
       ExPoser.Actor.set!(hip, "xtran", 0.25)
       #=> :ok
   """
-  @spec set!(t(), String.t() | %{String.t() => number()}, number() | keyword()) :: :ok
+  @spec set!(
+          t(),
+          String.t() | prop() | %{(String.t() | prop()) => number() | boolean()},
+          number() | boolean() | keyword()
+        ) :: :ok
   def set!(a, name_or_map, value_or_opts \\ []),
     do: a |> set(name_or_map, value_or_opts) |> Ref.unwrap!()
 
@@ -293,7 +366,7 @@ defmodule ExPoser.Actor do
       ExPoser.Actor.set!(hip, "xtran", 0.25, timeout: 10_000)
       #=> :ok
   """
-  @spec set!(t(), String.t(), number(), keyword()) :: :ok
+  @spec set!(t(), String.t() | prop(), number() | boolean(), keyword()) :: :ok
   def set!(a, internal, value, opts), do: a |> set(internal, value, opts) |> Ref.unwrap!()
 
   @doc false
@@ -340,13 +413,45 @@ defmodule ExPoser.Actor do
   defp build_parameter(a, row),
     do: %Parameter{actor: a, internal: row["InternalName"], name: row["Name"]}
 
+  # Poser takes 1 and 0 for a flag.
+  defp encode!(_key, true), do: 1
+  defp encode!(_key, false), do: 0
+
+  defp encode!(key, value),
+    do: raise(ArgumentError, "#{key} must be true or false, got #{inspect(value)}")
+
+  # Python truthiness: Poser may answer 1/0 or True/False.
+  defp flag(v), do: v not in [0, false, nil]
+
   defp parm(a, internal), do: %Parameter{actor: a, internal: internal, name: internal}
+
+  defp prop!(key) do
+    case @props do
+      %{^key => pair} -> pair
+      _ -> raise ArgumentError, "unknown actor property #{inspect(key)}"
+    end
+  end
 
   defp run_opts(opts), do: Keyword.validate!(opts, [:server, :timeout])
 
+  # Every pair is checked before the batch is built, so a bad one sends nothing.
   defp set_all(a, pairs, opts) do
-    batch = Enum.reduce(pairs, Batch.new(), fn {k, v}, b -> Batch.set(b, parm(a, k), v) end)
+    ops = Enum.map(pairs, &set_op!/1)
+
+    batch =
+      Enum.reduce(ops, Batch.new(), fn
+        {:dial, k, v}, b -> Batch.set(b, parm(a, k), v)
+        {:call, setter, arg}, b -> Batch.call(b, a, setter, [arg])
+      end)
+
     with {:ok, _} <- Batch.run(batch, run_opts(opts)), do: {:ok, :ok}
+  end
+
+  defp set_op!({key, value}) when is_binary(key), do: {:dial, key, value}
+
+  defp set_op!({key, value}) do
+    {_getter, setter} = prop!(key)
+    {:call, setter, encode!(key, value)}
   end
 
   defimpl Inspect do

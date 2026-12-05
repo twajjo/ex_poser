@@ -150,6 +150,65 @@ defmodule ExPoser.ActorTest do
     assert_no_handles(c)
   end
 
+  test "bad property keys and values raise before any request", %{c: c} do
+    before = Client.request_count(server: c)
+
+    assert_raise ArgumentError, "unknown actor property :nope", fn ->
+      Actor.get(@hip, :nope, server: c)
+    end
+
+    assert_raise ArgumentError, "unknown actor property :nope", fn ->
+      Actor.set(@hip, :nope, true, server: c)
+    end
+
+    assert_raise ArgumentError, ~s(visible must be true or false, got "yes"), fn ->
+      Actor.set(@hip, :visible, "yes", server: c)
+    end
+
+    assert_raise ArgumentError, fn -> Actor.set(@hip, :visible, 1, server: c) end
+
+    assert_raise ArgumentError, fn ->
+      Actor.set(@hip, %{"xtran" => 1.0, visible: "no"}, server: c)
+    end
+
+    assert Client.request_count(server: c) == before
+  end
+
+  test "get reads a visibility property as a boolean", %{c: c} do
+    assert Actor.get(@hip, :visible, server: c) == {:ok, true}
+    assert Actor.get(@ball, :visible_in_idl, server: c) == {:ok, true}
+    assert_no_handles(c)
+  end
+
+  test "props lists the visibility keys" do
+    assert Actor.props() ==
+             [
+               :visible,
+               :visible_in_camera,
+               :visible_in_idl,
+               :visible_in_reflections,
+               :visible_in_render
+             ]
+  end
+
+  test "set with a map mixes dials and properties in one batch", %{c: c} do
+    :erlang.trace(Process.whereis(c), true, [:receive])
+    assert {:ok, :ok} = Actor.set(@hip, %{"xtran" => 1.0, :visible => false}, server: c)
+    :erlang.trace(Process.whereis(c), false, [:receive])
+    assert length(batch_requests([])) == 1
+    assert Actor.get(@hip, "xtran", server: c) == {:ok, 1.0}
+    assert Actor.get(@hip, :visible, server: c) == {:ok, false}
+    assert_no_handles(c)
+  end
+
+  test "set writes a visibility property", %{c: c} do
+    assert Actor.set(@ball, :visible_in_camera, false, server: c) == {:ok, :ok}
+    assert Actor.get(@ball, :visible_in_camera, server: c) == {:ok, false}
+    assert Actor.set!(@ball, :visible_in_camera, true, server: c) == :ok
+    assert Actor.get!(@ball, :visible_in_camera, server: c) == true
+    assert_no_handles(c)
+  end
+
   defp assert_no_handles(c), do: assert({:ok, %{"handles" => 0}} = Client.stats(server: c))
 
   defp batch_requests(acc) do
