@@ -7,6 +7,7 @@
 | The open scene, with its single global current frame | `ExPoser.Scene` functions (no struct; there is one scene) | Poser has one current frame per scene. The `frame:` option sets it, does the work, then restores it. Only `ExPoser.Scene.set_frame/2` leaves it moved. |
 | Figure (in the GUI's figure menu, e.g. "Figure 1") | `%ExPoser.Figure{internal, name}` | `internal` is the key. `name` is the GUI label and can be renamed or repeated. |
 | Actor: a body part, prop, camera or light | `%ExPoser.Actor{figure, internal, name}` | Body parts have `figure` set. Props, cameras and lights have `figure: nil` and are found with `ExPoser.Scene.actor/2`. |
+| Showing and hiding: an actor's or a figure's visibility flags | Atom keys in `ExPoser.Actor.get/3` and `ExPoser.Actor.set/3`, `ExPoser.Figure.get/3` and `ExPoser.Figure.set/3`, `true` or `false` | An actor has five (`ExPoser.Actor.props/0`), a figure one, `:visible`. Hiding a figure takes all of it off the screen at once, but its parts' own flags stay `true`. See [Rendering](rendering.md#show-and-hide-for-a-shot). |
 | Light (an actor with no figure) | `%ExPoser.Light{actor: %ExPoser.Actor{}}` | `ExPoser.Light.get/3` and `ExPoser.Light.set/3` reach its dials (strings) and its method-only properties (atoms) together. |
 | Camera (an actor with no figure) | `%ExPoser.Camera{actor: %ExPoser.Actor{}}` | Its settings (focal length, position, …) are all dials. PoserPython has no method that creates a camera. |
 | The scene's current camera | `ExPoser.Scene.current_camera/1`, `ExPoser.Scene.set_current_camera/2` | |

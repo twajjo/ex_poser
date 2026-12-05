@@ -34,7 +34,8 @@ defmodule ExPoser.Actor do
 
       {:ok, :ok} = ExPoser.Actor.set(ball, %{visible_in_camera: false, "xtran" => 1.0})
 
-  See [Posing](posing.md) and [Rendering](rendering.md).
+  See [Posing](posing.md) and
+  [Show and hide for a shot](rendering.md#show-and-hide-for-a-shot).
   """
 
   @enforce_keys [:internal, :name]
