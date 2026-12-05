@@ -32,7 +32,7 @@ defmodule ExPoser.Actor do
   An atom key is a property instead of a dial: the visibility flags in
   `props/0`, true or false. A map can mix both.
 
-      {:ok, :ok} = ExPoser.Actor.set(ball, %{visible_in_camera: false, "xtran" => 1.0})
+      {:ok, :ok} = ExPoser.Actor.set(ball, %{"xtran" => 1.0, visible_in_camera: false})
 
   See [Posing](posing.md) and
   [Show and hide for a shot](rendering.md#show-and-hide-for-a-shot).
@@ -271,14 +271,14 @@ defmodule ExPoser.Actor do
 
   @doc group: "Values"
   @doc """
-  The property keys `get/3` and `set/3` take, A to Z: the visibility flags.
+  The property keys `get/3` and `set/3` take, A to Z: the visibility flags,
+  described in PoserPython's words.
 
-  - `:visible`: shown at all.
-  - `:visible_in_render`: appears in the render.
-  - `:visible_in_camera`: the camera sees it; it can still cast shadows and
-    show in reflections.
-  - `:visible_in_reflections`: shows in reflections.
-  - `:visible_in_idl`: counts in indirect lighting (IDL).
+  - `:visible`: displayed in the scene (`Visible`).
+  - `:visible_in_camera`: visible for the camera (`VisibleInCamera`).
+  - `:visible_in_idl`: casts indirect light (`VisibleInIDL`).
+  - `:visible_in_reflections`: visible in reflections (`VisibleInReflections`).
+  - `:visible_in_render`: visible in renders (`VisibleInRender`).
 
   ## Examples
 

@@ -195,15 +195,15 @@ settings: see [When a setter fails](#when-a-setter-fails).
 Poser's visibility flags are atom keys on `ExPoser.Actor` and
 `ExPoser.Figure`, read and set with `get` and `set`, `true` or `false`.
 An actor (a body part, prop, camera or light) has five,
-`ExPoser.Actor.props/0`:
+`ExPoser.Actor.props/0`, described here in PoserPython's own words:
 
 | Key | PoserPython | Whether the actor… |
 |---|---|---|
-| `:visible` | `Visible` | is shown at all |
-| `:visible_in_render` | `VisibleInRender` | appears in renders |
-| `:visible_in_camera` | `VisibleInCamera` | is seen by the camera; it can still cast shadows and show in reflections |
-| `:visible_in_reflections` | `VisibleInReflections` | shows in reflections |
-| `:visible_in_idl` | `VisibleInIDL` | counts in indirect lighting (IDL) |
+| `:visible` | `Visible` | is displayed in the scene |
+| `:visible_in_render` | `VisibleInRender` | is visible in renders |
+| `:visible_in_camera` | `VisibleInCamera` | is visible for the camera |
+| `:visible_in_reflections` | `VisibleInReflections` | is visible in reflections |
+| `:visible_in_idl` | `VisibleInIDL` | casts indirect light |
 
 A figure has one, `:visible`, for the whole figure.
 
