@@ -50,6 +50,18 @@ defmodule ExPoser.ActorTest do
       Actor.set(@hip, :nope, true, server: c)
     end
 
+    assert_raise ArgumentError, "unknown actor property 1", fn ->
+      Actor.get(@hip, 1, server: c)
+    end
+
+    assert_raise ArgumentError, "unknown actor property 1", fn ->
+      Actor.set(@hip, 1, true, server: c)
+    end
+
+    assert_raise ArgumentError, "unknown actor property 1", fn ->
+      Actor.set(@hip, 1, true, timeout: 5_000, server: c)
+    end
+
     assert_raise ArgumentError, ~s(visible must be true or false, got "yes"), fn ->
       Actor.set(@hip, :visible, "yes", server: c)
     end

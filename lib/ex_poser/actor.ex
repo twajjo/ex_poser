@@ -91,7 +91,7 @@ defmodule ExPoser.Actor do
          do: {:ok, v}
   end
 
-  def get(%__MODULE__{} = a, key, opts) when is_atom(key) do
+  def get(%__MODULE__{} = a, key, opts) do
     {getter, _setter} = prop!(key)
 
     with {:ok, [v]} <- Batch.new() |> Batch.call(a, getter, []) |> Batch.run(run_opts(opts)),
@@ -321,7 +321,7 @@ defmodule ExPoser.Actor do
   def set(%__MODULE__{} = a, internal, value) when is_binary(internal) and is_number(value),
     do: set(a, internal, value, [])
 
-  def set(%__MODULE__{} = a, key, value) when is_atom(key), do: set(a, key, value, [])
+  def set(%__MODULE__{} = a, key, value) when not is_binary(key), do: set(a, key, value, [])
 
   @doc group: "Values"
   @doc """
@@ -338,7 +338,7 @@ defmodule ExPoser.Actor do
       when is_binary(internal) and is_number(value) and is_list(opts),
       do: set_all(a, [{internal, value}], opts)
 
-  def set(%__MODULE__{} = a, key, value, opts) when is_atom(key) and is_list(opts),
+  def set(%__MODULE__{} = a, key, value, opts) when not is_binary(key) and is_list(opts),
     do: set_all(a, [{key, value}], opts)
 
   @doc group: "Values"
