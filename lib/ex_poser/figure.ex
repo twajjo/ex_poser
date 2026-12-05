@@ -119,7 +119,7 @@ defmodule ExPoser.Figure do
       #=> {:ok, true}
   """
   @spec get(t(), prop(), keyword()) :: {:ok, boolean()} | {:error, Error.t()}
-  def get(%__MODULE__{} = f, key, opts \\ []) when is_atom(key) do
+  def get(%__MODULE__{} = f, key, opts \\ []) do
     {getter, _setter} = prop!(key)
 
     with {:ok, [v]} <- Batch.new() |> Batch.call(f, getter, []) |> Batch.run(run_opts(opts)),
@@ -289,7 +289,7 @@ defmodule ExPoser.Figure do
   def set(%__MODULE__{} = f, values, opts) when is_map(values) and is_list(opts),
     do: set_all(f, Enum.to_list(values), opts)
 
-  def set(%__MODULE__{} = f, key, value) when is_atom(key), do: set(f, key, value, [])
+  def set(%__MODULE__{} = f, key, value), do: set(f, key, value, [])
 
   @doc group: "Properties"
   @doc """
@@ -301,7 +301,7 @@ defmodule ExPoser.Figure do
       #=> {:ok, :ok}
   """
   @spec set(t(), prop(), boolean(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
-  def set(%__MODULE__{} = f, key, value, opts) when is_atom(key) and is_list(opts),
+  def set(%__MODULE__{} = f, key, value, opts) when is_list(opts),
     do: set_all(f, [{key, value}], opts)
 
   @doc group: "Properties"

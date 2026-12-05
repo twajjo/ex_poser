@@ -53,6 +53,18 @@ defmodule ExPoser.FigureTest do
       Figure.set(@fig, :nope, true, server: c)
     end
 
+    assert_raise ArgumentError, ~s(unknown figure property "visible"), fn ->
+      Figure.get(@fig, "visible", server: c)
+    end
+
+    assert_raise ArgumentError, ~s(unknown figure property "visible"), fn ->
+      Figure.set(@fig, "visible", true, server: c)
+    end
+
+    assert_raise ArgumentError, ~s(unknown figure property "visible"), fn ->
+      Figure.set(@fig, "visible", true, timeout: 5_000, server: c)
+    end
+
     assert_raise ArgumentError, ~s(visible must be true or false, got "yes"), fn ->
       Figure.set(@fig, :visible, "yes", server: c)
     end
