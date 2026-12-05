@@ -23,7 +23,7 @@ Full results in `plans/phase3c4-probes.md`.
 | `RevertDocument()` | saved document | no | reloads the file; scene replaced |
 | `RevertDocument()` | never saved | no | silent no-op |
 | `CloseDocument()` | yes | **"Save scene?"** | then the scene object is dead (`Invalid Scene object`) until `NewDocument()` |
-| `CloseDocument(1)` | yes | no | scene replaced; a usable scene afterwards |
+| `CloseDocument(1)` | yes | no | scene replaced; a usable scene afterwards (the live run disagrees: no usable scene until `NewDocument()` or `OpenDocument()`; see `plans/phase3c4-findings.md`) |
 
 While a dialog is up, Poser's main thread and the bridge's network thread both stop. After 15 s, every connected client drops with `:heartbeat_timeout`. Every call that replaces the scene sends `generation_changed`, and old handles go stale (this already works).
 

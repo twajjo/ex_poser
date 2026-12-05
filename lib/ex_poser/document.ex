@@ -22,9 +22,10 @@ defmodule ExPoser.Document do
   ## Old handles
 
   `new/1`, `open/2`, `revert/1` (of a saved document) and `close/1`
-  replace the scene. Every handle taken before is stale afterwards, and
-  each struct (an actor, a light, a material and so on) must be looked up
-  by name again in the new scene.
+  replace the scene. Every handle taken before is stale afterwards.
+  Structs such as an actor or a light hold names, so ExPoser looks them
+  up by name in the new scene on their next request, and an old struct
+  finds the new scene's actor of the same name if there is one.
 
   Options for every function: `:server`, `:timeout`. A bad argument or
   option raises `ArgumentError` before any request.
