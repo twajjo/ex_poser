@@ -133,7 +133,11 @@ class ActorType(fake_materials.MaterialHolder):
         self._point_at = None
         self._internal = name.lower() if internal is None else internal
         self._body_part = body_part
-        self.visible = True
+        self.visible = True  # a plain attribute, for the get_attr tests
+        # VisibleInIDL holds a Python bool, so the Elixir side is tested
+        # against bools as well as Poser's usual 1 and 0.
+        self._vis = {"Visible": 1, "VisibleInRender": 1, "VisibleInCamera": 1,
+                     "VisibleInReflections": 1, "VisibleInIDL": True}
         self._parms = [ParmType("xTran", 0.0, scene_frame, code=1),
                        ParmType("Weird", float("nan"), scene_frame)]
         self._geom = GeomType()
@@ -200,6 +204,36 @@ class ActorType(fake_materials.MaterialHolder):
 
     def SetUpdateCallback(self, callback, args=None):
         self._callback = callback
+
+    def Visible(self):
+        return self._vis["Visible"]
+
+    def SetVisible(self, v):
+        self._vis["Visible"] = v
+
+    def VisibleInRender(self):
+        return self._vis["VisibleInRender"]
+
+    def SetVisibleInRender(self, v):
+        self._vis["VisibleInRender"] = v
+
+    def VisibleInCamera(self):
+        return self._vis["VisibleInCamera"]
+
+    def SetVisibleInCamera(self, v):
+        self._vis["VisibleInCamera"] = v
+
+    def VisibleInReflections(self):
+        return self._vis["VisibleInReflections"]
+
+    def SetVisibleInReflections(self, v):
+        self._vis["VisibleInReflections"] = v
+
+    def VisibleInIDL(self):
+        return self._vis["VisibleInIDL"]
+
+    def SetVisibleInIDL(self, v):
+        self._vis["VisibleInIDL"] = v
 
 
 class LightActor(ActorType):
@@ -346,6 +380,13 @@ class FigureType(fake_materials.MaterialHolder):
         self._materials = []
         self._name, self._actors = name, actors
         self._internal = name.lower() if internal is None else internal
+        self._visible = 1
+
+    def Visible(self):
+        return self._visible
+
+    def SetVisible(self, v):
+        self._visible = v
 
     def Name(self):
         return self._name

@@ -139,6 +139,27 @@ class FakePoserTest(unittest.TestCase):
         light.PointAt(ball)
         self.assertIs(light.PointAtTarget(), ball)
 
+    def test_actor_visibility_flags_default_on(self):
+        actor = fake_poser.ActorType("Ball")
+        for name in ["Visible", "VisibleInRender", "VisibleInCamera", "VisibleInReflections"]:
+            self.assertEqual(getattr(actor, name)(), 1, name)
+        self.assertIs(actor.VisibleInIDL(), True)
+
+    def test_actor_visibility_flags_round_trip(self):
+        actor = fake_poser.ActorType("Ball")
+        for name in ["Visible", "VisibleInRender", "VisibleInCamera", "VisibleInReflections",
+                     "VisibleInIDL"]:
+            getattr(actor, "Set" + name)(0)
+            self.assertEqual(getattr(actor, name)(), 0, name)
+            getattr(actor, "Set" + name)(1)
+            self.assertEqual(getattr(actor, name)(), 1, name)
+
+    def test_figure_visible_round_trip(self):
+        fig = self.scene.FigureByInternalName("figure 1")
+        self.assertEqual(fig.Visible(), 1)
+        fig.SetVisible(0)
+        self.assertEqual(fig.Visible(), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
