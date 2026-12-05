@@ -190,6 +190,57 @@ ExPoser.SuperFly.set(:device, "OptiX:NVIDIA GeForce GTX 1050 Ti")
 A `set` that Poser rejects part-way stops the batch, as for render
 settings: see [When a setter fails](#when-a-setter-fails).
 
+## Show and hide for a shot
+
+Poser's visibility flags are atom keys on `ExPoser.Actor` and
+`ExPoser.Figure`, read and set with `get` and `set`, `true` or `false`.
+An actor (a body part, prop, camera or light) has five,
+`ExPoser.Actor.props/0`:
+
+| Key | PoserPython | Whether the actor… |
+|---|---|---|
+| `:visible` | `Visible` | is shown at all |
+| `:visible_in_render` | `VisibleInRender` | appears in renders |
+| `:visible_in_camera` | `VisibleInCamera` | is seen by the camera; it can still cast shadows and show in reflections |
+| `:visible_in_reflections` | `VisibleInReflections` | shows in reflections |
+| `:visible_in_idl` | `VisibleInIDL` | counts in indirect lighting (IDL) |
+
+A figure has one, `:visible`, for the whole figure.
+
+```elixir
+{:ok, andy} = ExPoser.Scene.figure("Andy")
+ExPoser.Figure.set(andy, :visible, false)
+#=> {:ok, :ok}
+
+{:ok, ball} = ExPoser.Scene.actor("Ball")
+ExPoser.Actor.set(ball, %{visible_in_camera: false, visible_in_reflections: true})
+#=> {:ok, :ok}
+ExPoser.Actor.get(ball, :visible_in_camera)
+#=> {:ok, false}
+```
+
+A map sets several flags in one request, and on an actor it can mix
+flags with dials (`%{"xtran" => 1.0, visible: false}`). An unknown key or
+a value other than `true` or `false` raises `ArgumentError` before any
+request.
+
+Hiding a figure takes the whole figure off the screen at once, with no
+redraw. Its body parts keep their own flags: each part's `:visible` still
+reads `true` while the figure is hidden, and the figure comes back as it
+was when it is shown again. These are Poser's flags, and what each one
+does in a render is Poser's behaviour; the live tests check what they
+read, not how a render looks.
+
+Nothing puts the flags back for you. Read what you change first, and set
+it back after the shot:
+
+```elixir
+before = ExPoser.Figure.get!(andy, :visible)
+ExPoser.Figure.set!(andy, :visible, false)
+file = ExPoser.Render.render!()
+ExPoser.Figure.set!(andy, :visible, before)
+```
+
 ## Render and fetch the image
 
 `ExPoser.Render.render/1` runs Poser's `Render()` with the current

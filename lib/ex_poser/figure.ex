@@ -25,7 +25,8 @@ defmodule ExPoser.Figure do
       {:ok, bend} = ExPoser.Figure.parameter(fig, "Left Forearm", "Bend")
       {:ok, :ok} = ExPoser.Figure.set(fig, :visible, false)
 
-  See [Posing](posing.md) and [Rendering](rendering.md).
+  See [Posing](posing.md) and
+  [Show and hide for a shot](rendering.md#show-and-hide-for-a-shot).
   """
 
   @enforce_keys [:internal, :name]
