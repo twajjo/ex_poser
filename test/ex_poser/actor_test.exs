@@ -145,7 +145,9 @@ defmodule ExPoser.ActorTest do
   end
 
   test "Ref.find reports ambiguity with the matching structs", %{c: c} do
-    build = fn m -> %Actor{figure: nil, internal: m["InternalName"], name: m["Name"]} end
+    build = fn m ->
+      %Actor{figure: nil, internal: m["InternalName"], name: m["Name"]}
+    end
 
     # two figures are both named "Figure 1"
     assert {:error, %Error{kind: :ambiguous, details: %{matches: [_, _]}}} =
