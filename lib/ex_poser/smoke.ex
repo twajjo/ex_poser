@@ -182,7 +182,10 @@ defmodule ExPoser.Smoke do
 
   defp report(st) do
     entries = Map.values(st.getters)
-    sum = fn key -> entries |> Enum.map(&outcome_total(&1["outcomes"][key])) |> Enum.sum() end
+
+    sum = fn key ->
+      entries |> Enum.map(&outcome_total(&1["outcomes"][key])) |> Enum.sum()
+    end
 
     %{
       "getters" => st.getters,
