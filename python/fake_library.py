@@ -19,6 +19,7 @@ import os
 
 LIBRARIES = ["/fake/Runtime/Libraries", "/fake/Extra/Libraries"]
 
+_UNSET = object()
 _calls = []
 _mod = []
 
@@ -86,10 +87,11 @@ class SceneLibrary(object):
         if hair is not None and figure is not None and figure.Actors():
             hair._parent = figure.Actors()[0]
 
-    def LoadLibraryHand(self, path, leftHand=0):
+    def LoadLibraryHand(self, path, leftHand=_UNSET):
         _check_string(path, "path")
-        _check_int(leftHand, "leftHand")
-        _record("LoadLibraryHand", (path, leftHand))
+        if leftHand is not _UNSET:
+            _check_int(leftHand, "leftHand")
+        _record("LoadLibraryHand", _given(path, leftHand))
 
     def LoadLibraryLight(self, path):
         self._record_load("LoadLibraryLight", path)
@@ -102,10 +104,10 @@ class SceneLibrary(object):
         _record("LoadLibraryProp", (path,))
         self._add_loaded_actor(path)
 
-    def SaveLibraryCamera(self, path, multiFrame=0, startFrame=0, endFrame=0):
+    def SaveLibraryCamera(self, path, multiFrame=_UNSET, startFrame=_UNSET, endFrame=_UNSET):
         self._save_frames("SaveLibraryCamera", path, multiFrame, startFrame, endFrame)
 
-    def SaveLibraryFace(self, path, multiFrame=0, startFrame=0, endFrame=0):
+    def SaveLibraryFace(self, path, multiFrame=_UNSET, startFrame=_UNSET, endFrame=_UNSET):
         self._save_frames("SaveLibraryFace", path, multiFrame, startFrame, endFrame)
 
     def SaveLibraryFigure(self, path):
@@ -114,18 +116,20 @@ class SceneLibrary(object):
     def SaveLibraryHair(self, path):
         self._save_one("SaveLibraryHair", path)
 
-    def SaveLibraryHand(self, path, multiFrame=0, startFrame=0, endFrame=0):
+    def SaveLibraryHand(self, path, multiFrame=_UNSET, startFrame=_UNSET, endFrame=_UNSET):
         self._save_frames("SaveLibraryHand", path, multiFrame, startFrame, endFrame)
 
-    def SaveLibraryLight(self, path, multiFrame=0, startFrame=0, endFrame=0):
+    def SaveLibraryLight(self, path, multiFrame=_UNSET, startFrame=_UNSET, endFrame=_UNSET):
         self._save_frames("SaveLibraryLight", path, multiFrame, startFrame, endFrame)
 
-    def SaveLibraryPose(self, path, includeMorphTargets=0, multiFrame=0, startFrame=0, endFrame=0):
+    def SaveLibraryPose(self, path, includeMorphTargets=_UNSET, multiFrame=_UNSET, startFrame=_UNSET, endFrame=_UNSET):
         _check_string(path, "path")
         for name, value in (("includeMorphTargets", includeMorphTargets), ("multiFrame", multiFrame),
                             ("startFrame", startFrame), ("endFrame", endFrame)):
-            _check_int(value, name)
-        _record("SaveLibraryPose", (path, includeMorphTargets, multiFrame, startFrame, endFrame))
+            if value is not _UNSET:
+                _check_int(value, name)
+        _record("SaveLibraryPose",
+                _given(path, includeMorphTargets, multiFrame, startFrame, endFrame))
         _write(path, "fake library file")
 
     def SaveLibraryPreview(self, path):
@@ -176,8 +180,9 @@ class SceneLibrary(object):
         _check_string(path, "path")
         for label, value in (("multiFrame", multi_frame), ("startFrame", start_frame),
                              ("endFrame", end_frame)):
-            _check_int(value, label)
-        _record(name, (path, multi_frame, start_frame, end_frame))
+            if value is not _UNSET:
+                _check_int(value, label)
+        _record(name, _given(path, multi_frame, start_frame, end_frame))
         _write(path, "fake library file")
 
     def _save_one(self, name, path):
@@ -206,6 +211,11 @@ def install(mod):
 
     mod.ContentRootLocation, mod.FakeClearSelection = ContentRootLocation, FakeClearSelection
     mod.FakeLibraryCalls, mod.Libraries = FakeLibraryCalls, Libraries
+
+
+def _given(path, *optional):
+    """The path and the optional arguments the caller gave, none filled in."""
+    return (path,) + tuple(v for v in optional if v is not _UNSET)
 
 
 def _check_int(value, name):

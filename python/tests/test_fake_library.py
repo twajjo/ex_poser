@@ -119,15 +119,16 @@ class FakeLibraryTest(unittest.TestCase):
         self.assertEqual([c[0] for c in self.poser.FakeLibraryCalls()], [
             "LoadLibraryPose", "LoadLibraryHand", "LoadLibraryFace", "LoadLibraryLight",
             "LoadLibraryCamera", "LoadMaterialSet"])
-        self.assertEqual(self.poser.FakeLibraryCalls()[1][1], (path, 0))
+        self.assertEqual(self.poser.FakeLibraryCalls()[1][1], (path,))
         self.assertEqual(self.scene.Actors(), actors)
 
     def test_saves_write_file_and_png(self):
         s = self.scene
         calls = [(s.SaveLibraryFigure, ()), (s.SaveLibraryHair, ()), (s.SaveLibraryProp, ()),
                  (s.SaveLibraryPreview, ()), (s.SaveLibraryHand, (1, 2, 3)),
-                 (s.SaveLibraryFace, (0, 0, 0)), (s.SaveLibraryLight, (0, 0, 0)),
-                 (s.SaveLibraryCamera, (0, 0, 0)), (s.SaveLibraryPose, (1, 1, 2, 3))]
+                 (s.SaveLibraryFace, ()), (s.SaveLibraryLight, (0, 0, 0)),
+                 (s.SaveLibraryCamera, (0,)), (s.SaveLibraryPose, ()),
+                 (s.SaveLibraryPose, (1, 1, 2, 3))]
         for i, (save, extra) in enumerate(calls):
             path = os.path.join(self.folder, "s%d.xx" % i)
             save(path, *extra)
@@ -140,8 +141,9 @@ class FakeLibraryTest(unittest.TestCase):
         self.assertEqual(recorded, [
             ("SaveLibraryFigure", ()), ("SaveLibraryHair", ()), ("SaveLibraryProp", ()),
             ("SaveLibraryPreview", ()), ("SaveLibraryHand", (1, 2, 3)),
-            ("SaveLibraryFace", (0, 0, 0)), ("SaveLibraryLight", (0, 0, 0)),
-            ("SaveLibraryCamera", (0, 0, 0)), ("SaveLibraryPose", (1, 1, 2, 3)),
+            ("SaveLibraryFace", ()), ("SaveLibraryLight", (0, 0, 0)),
+            ("SaveLibraryCamera", (0,)), ("SaveLibraryPose", ()),
+            ("SaveLibraryPose", (1, 1, 2, 3)),
             ("SaveMaterialSet", ())])
         self.assertEqual(self.poser.FakeLibraryCalls()[0][1],
                          (os.path.join(self.folder, "s0.xx"),))
