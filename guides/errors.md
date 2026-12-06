@@ -41,6 +41,18 @@ end
 
 The message names them: `ambiguous: "Andy" matches Figure 1, Figure 3`.
 
+### `:not_loaded`
+
+`ExPoser.Library.Load.figure/2`, `prop/2` or `hair/3` sent the load, and the
+item Poser has as current afterwards is the one it had before, or there is
+none. Poser raises nothing for a file it can't find, so this is how a missing
+or empty file shows. `details` is nil.
+
+```elixir
+ExPoser.Library.Load.prop("C:\\Library\\Props\\missing.pp2")
+#=> {:error, %ExPoser.Error{kind: :not_loaded}}
+```
+
 ### `:python`
 
 Poser raised. `class` is the Python exception class (`"error"` for

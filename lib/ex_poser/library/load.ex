@@ -14,6 +14,17 @@ defmodule ExPoser.Library.Load do
   not select. `camera/2` and `light/2` act on the scene and leave the
   selection alone.
 
+  ## New items
+
+  `figure/2`, `prop/2` and `hair/3` add something to the scene, so they
+  return it. Each reads the current figure or actor (`CurrentFigure` or
+  `CurrentActor`) before the load and again after it, and returns the item
+  that is current afterwards. When there is none, or it is the one that was
+  current before, the result is `{:error, %ExPoser.Error{kind: :not_loaded}}`.
+  Poser raises nothing for a file it can't find. It looks for the file in
+  its runtime on its own, and loads nothing if that fails. Another client
+  could change the selection between the two reads.
+
   ## Dialogs and timeouts
 
   Some loads open a dialog in Poser: a hand pose for another figure type,
@@ -22,13 +33,14 @@ defmodule ExPoser.Library.Load do
   when no dialog appears.
 
   A `:timeout` error does not mean the load failed. A hand pose was
-  applied while its call timed out. Read the scene to find out.
+  applied while its call timed out, and a figure may have been added. Read
+  the scene to find out.
 
   Options for every function: `:server`, `:timeout`. A bad argument or
   option raises `ArgumentError` before any request.
   """
 
-  alias ExPoser.{Actor, Batch, Error, Figure, Material, Ref}
+  alias ExPoser.{Actor, Batch, Error, Figure, Material, Ref, Scene}
 
   @doc """
   Loads a camera file (Poser's `LoadLibraryCamera(path)`). It acts on the
@@ -70,6 +82,76 @@ defmodule ExPoser.Library.Load do
   @doc "Like `face/3`, but returns `:ok` and raises `ExPoser.Error` on failure."
   @spec face!(Figure.t(), String.t(), keyword()) :: :ok
   def face!(figure, path, opts \\ []), do: figure |> face(path, opts) |> Ref.unwrap!()
+
+  @doc """
+  Loads a figure file (Poser's `LoadLibraryFigure(path)`) and returns the
+  new figure. A batch reads `CurrentFigure` first, then another sends the
+  load and reads `CurrentFigure` again. The load makes the new figure
+  current, so it changes the selection.
+
+  When Poser can't find the file it searches its runtime for it, and loads
+  nothing if that fails. The result is then `:not_loaded`, as it is when the
+  current figure is the same one as before. A `:timeout` does not mean the
+  load failed. Another client could change the selection between the two
+  steps.
+
+  ## Examples
+
+      ExPoser.Library.Load.figure("C:\\\\Library\\\\Figure\\\\andy.cr2")
+      #=> {:ok, #ExPoser.Figure<Andy>}
+  """
+  @spec figure(String.t(), keyword()) :: {:ok, Figure.t()} | {:error, Error.t()}
+  def figure(path, opts \\ []) do
+    check_path!(path)
+    opts = Keyword.validate!(opts, [:server, :timeout])
+    new_item([], "LoadLibraryFigure", path, "CurrentFigure", &Scene.build_figure/1, opts)
+  end
+
+  @doc "Like `figure/2`, but returns the figure and raises `ExPoser.Error` on failure."
+  @spec figure!(String.t(), keyword()) :: Figure.t()
+  def figure!(path, opts \\ []), do: path |> figure(opts) |> Ref.unwrap!()
+
+  @doc """
+  Loads a hair file onto `figure` and returns the new hair. A batch sends
+  `SelectFigure` and reads `CurrentActor`, then another sends `SelectFigure`,
+  `LoadLibraryHair(path)` and reads `CurrentActor` again. It selects
+  `figure` and leaves the hair as the current actor.
+
+  The hair is a scene-level actor, so its `figure` is `nil`. When Poser
+  can't find the file it searches its runtime for it, and loads nothing if
+  that fails. The result is then `:not_loaded`, as it is when the current
+  actor is the same one as before. A `:timeout` does not mean the load
+  failed. Another client could change the selection between the two steps.
+
+  ## Examples
+
+      ExPoser.Library.Load.hair(figure, "C:\\\\Library\\\\Hair\\\\wig.hr2")
+      #=> {:ok, #ExPoser.Actor<wig>}
+  """
+  @spec hair(Figure.t(), String.t(), keyword()) :: {:ok, Actor.t()} | {:error, Error.t()}
+  def hair(figure, path, opts \\ [])
+
+  def hair(%Figure{} = figure, path, opts) do
+    check_path!(path)
+    opts = Keyword.validate!(opts, [:server, :timeout])
+
+    new_item(
+      [{:scene, "SelectFigure", [figure]}],
+      "LoadLibraryHair",
+      path,
+      "CurrentActor",
+      &Scene.build_actor/1,
+      opts
+    )
+  end
+
+  def hair(other, _path, _opts) do
+    raise ArgumentError, "hair takes a figure, got #{inspect(other)}"
+  end
+
+  @doc "Like `hair/3`, but returns the actor and raises `ExPoser.Error` on failure."
+  @spec hair!(Figure.t(), String.t(), keyword()) :: Actor.t()
+  def hair!(figure, path, opts \\ []), do: figure |> hair(path, opts) |> Ref.unwrap!()
 
   @doc """
   Loads a hand pose onto `figure` (Poser's `SelectFigure`, then
@@ -205,6 +287,36 @@ defmodule ExPoser.Library.Load do
   @spec pose!(Figure.t(), String.t(), keyword()) :: :ok
   def pose!(figure, path, opts \\ []), do: figure |> pose(path, opts) |> Ref.unwrap!()
 
+  @doc """
+  Loads a prop file (Poser's `LoadLibraryProp(path)`) and returns the new
+  prop. A batch reads `CurrentActor` first, then another sends the load and
+  reads `CurrentActor` again. The load makes the prop the current actor, so
+  it changes the selection.
+
+  It returns the current actor only: one actor, even from a file that holds
+  several props. The prop is a scene-level actor, so its `figure` is `nil`.
+  When Poser can't find the file it searches its runtime for it, and loads
+  nothing if that fails. The result is then `:not_loaded`, as it is when the
+  current actor is the same one as before. A `:timeout` does not mean the
+  load failed. Another client could change the selection between the two
+  steps.
+
+  ## Examples
+
+      ExPoser.Library.Load.prop("C:\\\\Library\\\\Props\\\\ball.pp2")
+      #=> {:ok, #ExPoser.Actor<ball>}
+  """
+  @spec prop(String.t(), keyword()) :: {:ok, Actor.t()} | {:error, Error.t()}
+  def prop(path, opts \\ []) do
+    check_path!(path)
+    opts = Keyword.validate!(opts, [:server, :timeout])
+    new_item([], "LoadLibraryProp", path, "CurrentActor", &Scene.build_actor/1, opts)
+  end
+
+  @doc "Like `prop/2`, but returns the actor and raises `ExPoser.Error` on failure."
+  @spec prop!(String.t(), keyword()) :: Actor.t()
+  def prop!(path, opts \\ []), do: path |> prop(opts) |> Ref.unwrap!()
+
   defp check_path!(path) do
     unless is_binary(path) and String.valid?(path) do
       raise ArgumentError, "path must be a UTF-8 string, got #{inspect(path)}"
@@ -228,12 +340,44 @@ defmodule ExPoser.Library.Load do
     raise ArgumentError, "#{method} takes a figure, got #{inspect(other)}"
   end
 
+  defp new_item(setup, load, path, current, build, opts) do
+    before = setup ++ [{:scene, current, []}]
+    load_calls = setup ++ [{:scene, load, [path]}, {:scene, current, []}]
+
+    with {:ok, old} <- read_current(before, ["InternalName"], opts),
+         {:ok, new} <- read_current(load_calls, ["InternalName", "Name"], opts) do
+      if new == nil or (old != nil and old["InternalName"] == new["InternalName"]) do
+        {:error, %Error{kind: :not_loaded, message: "nothing new was loaded from #{path}"}}
+      else
+        {:ok, build.(new)}
+      end
+    end
+  end
+
+  defp read_current(calls, methods, opts) do
+    with {:ok, results} <- run_batch(calls, opts) do
+      read_handle(List.last(results), methods, opts)
+    end
+  end
+
+  defp read_handle(nil, _methods, _opts), do: {:ok, nil}
+
+  defp read_handle(handle, methods, opts) do
+    rows = Ref.read_children([handle], methods, opts)
+    Ref.release_in(handle, opts)
+    with {:ok, [row]} <- rows, do: {:ok, row}
+  end
+
   defp run(calls, opts) do
+    with {:ok, _} <- run_batch(calls, opts), do: {:ok, :ok}
+  end
+
+  defp run_batch(calls, opts) do
     batch =
       Enum.reduce(calls, Batch.new(), fn {ref, method, args}, batch ->
         Batch.call(batch, ref, method, args)
       end)
 
-    with {:ok, _} <- Batch.run(batch, opts), do: {:ok, :ok}
+    Batch.run(batch, opts)
   end
 end
