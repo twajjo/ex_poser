@@ -8,6 +8,7 @@ defmodule ExPoser.Error do
   | Kind | `details` |
   |---|---|
   | `:not_found` | `path` (the steps that didn't resolve), `index`, `cause`; none from `ExPoser.Render.render/1` |
+  | `:not_loaded` | none: `ExPoser.Library.Load.figure/2`, `prop/2` or `hair/3` found no new item |
   | `:ambiguous` | `matches` (every struct a display name matched), or from `ExPoser.Render.render/1`, `files` (the files the render added) |
   | `:python` | `index` in a batch; plus `class`, `message`, `traceback` |
   | `:not_allowed` | `op` (the refused wire op kind, e.g. `:invoke`), `index` in a batch |
@@ -46,6 +47,7 @@ defmodule ExPoser.Error do
           | :handshake_failed
           | :not_found
           | :ambiguous
+          | :not_loaded
 
   @type t :: %__MODULE__{
           kind: kind(),

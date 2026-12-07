@@ -39,11 +39,20 @@ defmodule ExPoser.Library.LoadTest do
       Load.material_collection(actor, "/x.mc6", nope: 1, server: c)
     end
 
+    assert_raise ArgumentError, fn -> Load.figure(<<255>>, server: c) end
+    assert_raise ArgumentError, fn -> Load.figure("/x.cr2", nope: 1, server: c) end
+    assert_raise ArgumentError, fn -> Load.prop(<<255>>, server: c) end
+    assert_raise ArgumentError, fn -> Load.prop("/x.pp2", nope: 1, server: c) end
+    assert_raise ArgumentError, fn -> Load.hair(figure, <<255>>, server: c) end
+    assert_raise ArgumentError, fn -> Load.hair(actor, "/x.hr2", server: c) end
+    assert_raise ArgumentError, fn -> Load.hair(figure, "/x.hr2", nope: 1, server: c) end
+
     assert Client.request_count(server: c) == before
     assert_no_handles(c)
   end
 
-  test "bang forms", %{c: c} do
+  @tag :tmp_dir
+  test "bang forms", %{c: c, tmp_dir: dir} do
     figure = Scene.figure!("figure 1", server: c)
     actor = Figure.actor!(figure, "hip", server: c)
     [material | _] = Actor.materials!(actor, server: c)
@@ -54,6 +63,10 @@ defmodule ExPoser.Library.LoadTest do
     assert Load.material_collection!(actor, "/m.mc6", server: c) == :ok
     assert Load.material_set!(material, "/m.mt5", server: c) == :ok
     assert Load.pose!(figure, "/p.pz2", server: c) == :ok
+    assert %Figure{} = Load.figure!(touch(dir, "g.cr2"), server: c)
+    assert %Actor{} = Load.hair!(figure, touch(dir, "h.hr2"), server: c)
+    assert %Actor{} = Load.prop!(touch(dir, "p.pp2"), server: c)
+    assert_raise ExPoser.Error, fn -> Load.prop!(Path.join(dir, "none.pp2"), server: c) end
     assert_no_handles(c)
   end
 
@@ -89,6 +102,64 @@ defmodule ExPoser.Library.LoadTest do
     assert_no_handles(c)
   end
 
+  test "figure from a missing file is :not_loaded", %{c: c} do
+    assert {:error, %ExPoser.Error{kind: :not_loaded}} = Load.figure("/none/x.cr2", server: c)
+    assert [{"LoadLibraryFigure", {"/none/x.cr2"}, _, _}] = calls(c)
+    assert_no_handles(c)
+  end
+
+  @tag :tmp_dir
+  test "figure returns the new figure", %{c: c, tmp_dir: dir} do
+    path = touch(dir, "g.cr2")
+    before = Client.request_count(server: c)
+    assert {:ok, %Figure{internal: "figure 3"}} = Load.figure(path, server: c)
+    # Two steps, 4 requests each: the batch, the release of the scene handle
+    # the batch looked up, the read of the item's names, and the release of
+    # the item's handle.
+    assert Client.request_count(server: c) == before + 8
+    assert [{"LoadLibraryFigure", {^path}, _, _}] = calls(c)
+    assert_no_handles(c)
+  end
+
+  @tag :tmp_dir
+  test "figure with nothing selected before returns the new figure", %{c: c, tmp_dir: dir} do
+    {:ok, _} = Client.call("FakeClearSelection", [], server: c)
+    assert {:ok, %Figure{internal: "figure 3"}} = Load.figure(touch(dir, "g.cr2"), server: c)
+    assert_no_handles(c)
+  end
+
+  test "hair from a missing file is :not_loaded", %{c: c} do
+    figure = Scene.figure!("figure 1", server: c)
+
+    assert {:error, %ExPoser.Error{kind: :not_loaded}} =
+             Load.hair(figure, "/none/x.hr2", server: c)
+
+    assert_no_handles(c)
+  end
+
+  @tag :tmp_dir
+  test "hair returns the new hair, loaded with the figure selected", %{c: c, tmp_dir: dir} do
+    # The fake starts with figure 1 current, so a dropped SelectFigure fails.
+    figure = Scene.figure!("figure 2", server: c)
+    path = touch(dir, "wig.hr2")
+
+    assert {:ok, %Actor{figure: nil, internal: "wig:1", name: "wig"}} =
+             Load.hair(figure, path, server: c)
+
+    assert [{"LoadLibraryHair", {^path}, "figure 2", _}] = calls(c)
+    assert_no_handles(c)
+  end
+
+  @tag :tmp_dir
+  test "hair with a figure not in the scene is :not_found", %{c: c, tmp_dir: dir} do
+    nope = %Figure{internal: "nope", name: "nope"}
+
+    assert {:error, %ExPoser.Error{kind: :not_found}} =
+             Load.hair(nope, touch(dir, "wig.hr2"), server: c)
+
+    assert_no_handles(c)
+  end
+
   test "hand left: true sends 1, and no option sends only the path", %{c: c} do
     figure = Scene.figure!("figure 1", server: c)
     {:ok, :ok} = Load.hand(figure, "/h.hd2", server: c)
@@ -119,10 +190,32 @@ defmodule ExPoser.Library.LoadTest do
     assert_no_handles(c)
   end
 
+  test "prop from a missing file is :not_loaded", %{c: c} do
+    assert {:error, %ExPoser.Error{kind: :not_loaded}} = Load.prop("/none/x.pp2", server: c)
+    assert_no_handles(c)
+  end
+
+  @tag :tmp_dir
+  test "prop returns the new prop", %{c: c, tmp_dir: dir} do
+    path = touch(dir, "ball.pp2")
+
+    assert {:ok, %Actor{figure: nil, internal: "ball:1", name: "ball"}} =
+             Load.prop(path, server: c)
+
+    assert [{"LoadLibraryProp", {^path}, _, _}] = calls(c)
+    assert_no_handles(c)
+  end
+
   defp assert_no_handles(c), do: assert({:ok, %{"handles" => 0}} = Client.stats(server: c))
 
   defp calls(c) do
     {:ok, calls} = Client.call("FakeLibraryCalls", [], server: c)
     calls
+  end
+
+  defp touch(dir, name) do
+    path = Path.join(dir, name)
+    File.write!(path, "x")
+    path
   end
 end

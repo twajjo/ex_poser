@@ -128,6 +128,11 @@ defmodule ExPoser.Scene do
   @spec background_tree() :: ShaderTree.t()
   def background_tree, do: %ShaderTree{owner: :background}
 
+  @doc false
+  def build_actor(row), do: %Actor{figure: nil, internal: row["InternalName"], name: row["Name"]}
+  @doc false
+  def build_figure(row), do: %Figure{internal: row["InternalName"], name: row["Name"]}
+
   @doc group: "Lights and cameras"
   @doc """
   Finds a camera by internal name (`"MAIN_CAMERA"`) or by display name, with
@@ -491,12 +496,7 @@ defmodule ExPoser.Scene do
   @spec set_frame!(non_neg_integer(), keyword()) :: term()
   def set_frame!(n, opts \\ []), do: n |> set_frame(opts) |> Ref.unwrap!()
 
-  defp build_actor(row), do: %Actor{figure: nil, internal: row["InternalName"], name: row["Name"]}
-
   defp build_camera(row), do: %Camera{actor: build_actor(row)}
-
-  defp build_figure(row), do: %Figure{internal: row["InternalName"], name: row["Name"]}
-
   defp build_light(row), do: %Light{actor: build_actor(row)}
 
   # Poser reports IsCamera and IsLight as 0/1; the fake may send a boolean.
