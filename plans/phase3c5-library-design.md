@@ -194,3 +194,8 @@ No dialogs and no search. A new `fake_library.py` (`fake_poser.py` is 579 lines)
 - `auto_group:` / `setupAutoGroup`, and a `.pp2` holding several props.
 - The `SelectFigure` current-actor rule.
 - What the late reply of a timed-out call does when it finally arrives.
+- Scenes as library items. PoserPython has no `SaveLibraryScene` or `LoadLibraryScene`; the closest calls are `SaveDocument(path)` and `OpenDocument(path)` (`Document.save/2`, `Document.open/2`). With a path in a library's Scenes folder:
+  - Does the item show in the Scenes tab, and is a `.png` thumbnail written beside it, as the other library saves do?
+  - Does the open document's path become the library copy, so that a later plain `Document.save/1` writes into the library?
+  - Does loading from the Scenes tab replace the scene, as `OpenDocument` does, or merge into it?
+  The answers decide whether a doc note ("scenes go through `Document`") is enough or a thin `Library.Save.scene` alias is worth adding.
