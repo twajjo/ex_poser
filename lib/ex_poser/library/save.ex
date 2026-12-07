@@ -1,0 +1,259 @@
+defmodule ExPoser.Library.Save do
+  @moduledoc """
+  Saves the scene, or a figure, to library files: poses, hands, faces,
+  figures, lights, cameras and a preview image. Each function wraps one
+  PoserPython call, named in its doc, and returns `{:ok, :ok}`. Paths are on
+  Poser's machine.
+
+  ## Selection
+
+  `face/3`, `figure/3`, `hand/3` and `pose/3` save Poser's current figure, so
+  they send `SelectFigure` and the save in one request. That changes the
+  scene's selection and leaves it on the figure. `camera/2`, `light/2` and
+  `preview/2` save the scene and leave the selection alone.
+
+  ## Files
+
+  Every save overwrites an existing file without asking, and writes a `.png`
+  thumbnail with the same base name beside it (`x.pz2` makes `x.png`). ExPoser
+  checks neither.
+
+  A `:timeout` error does not mean the save failed. Read the file to find out.
+
+  ## Options
+
+  Poser takes arguments by position only. `frames: {start, end}` takes
+  non-negative integers and sends `1, start, end` after the path. Without it
+  nothing is sent after the path. `pose/3` also takes `include_morphs:`, a
+  boolean sent as `1` or `0` straight after the path, so there `frames:`
+  without `include_morphs:` raises `ArgumentError`.
+
+  Options for every function: `:server`, `:timeout`, plus the ones named in
+  its doc. A bad argument or option raises `ArgumentError` before any
+  request.
+  """
+
+  alias ExPoser.{Batch, Error, Figure, Ref}
+
+  @doc """
+  Saves the scene's cameras (Poser's `SaveLibraryCamera(path)`). It acts on
+  the scene and leaves the selection alone. It overwrites an existing file
+  without asking and writes a `.png` thumbnail beside it. A `:timeout` does
+  not mean the save failed.
+
+  Option `:frames`, `{start, end}`, saves a frame range.
+
+  ## Examples
+
+      ExPoser.Library.Save.camera("C:\\\\Library\\\\Camera\\\\front.cm2")
+      #=> {:ok, :ok}
+  """
+  @spec camera(String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def camera(path, opts \\ []) do
+    check_path!(path)
+    opts = Keyword.validate!(opts, [:server, :timeout, :frames])
+    {frames, opts} = Keyword.pop(opts, :frames)
+    run([{:scene, "SaveLibraryCamera", [path | frames_args!(frames)]}], opts)
+  end
+
+  @doc "Like `camera/2`, but returns `:ok` and raises `ExPoser.Error` on failure."
+  @spec camera!(String.t(), keyword()) :: :ok
+  def camera!(path, opts \\ []), do: path |> camera(opts) |> Ref.unwrap!()
+
+  @doc """
+  Saves `figure`'s face (Poser's `SelectFigure`, then `SaveLibraryFace(path)`,
+  in one request). It selects `figure` and leaves it selected. It overwrites
+  an existing file without asking and writes a `.png` thumbnail beside it. A
+  `:timeout` does not mean the save failed.
+
+  Option `:frames`, `{start, end}`, saves a frame range.
+
+  ## Examples
+
+      ExPoser.Library.Save.face(figure, "C:\\\\Library\\\\Face\\\\smile.fc2")
+      #=> {:ok, :ok}
+  """
+  @spec face(Figure.t(), String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def face(figure, path, opts \\ []) do
+    save_figure("SaveLibraryFace", figure, path, [:frames], opts, &frames_only!/1)
+  end
+
+  @doc "Like `face/3`, but returns `:ok` and raises `ExPoser.Error` on failure."
+  @spec face!(Figure.t(), String.t(), keyword()) :: :ok
+  def face!(figure, path, opts \\ []), do: figure |> face(path, opts) |> Ref.unwrap!()
+
+  @doc """
+  Saves `figure` and the props attached to it (Poser's `SelectFigure`, then
+  `SaveLibraryFigure(path)`, in one request). It selects `figure` and leaves
+  it selected. It overwrites an existing file without asking and writes a
+  `.png` thumbnail beside it. A `:timeout` does not mean the save failed.
+
+  ## Examples
+
+      ExPoser.Library.Save.figure(figure, "C:\\\\Library\\\\Figure\\\\andy.cr2")
+      #=> {:ok, :ok}
+  """
+  @spec figure(Figure.t(), String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def figure(figure, path, opts \\ []) do
+    save_figure("SaveLibraryFigure", figure, path, [], opts, fn _ -> [] end)
+  end
+
+  @doc "Like `figure/3`, but returns `:ok` and raises `ExPoser.Error` on failure."
+  @spec figure!(Figure.t(), String.t(), keyword()) :: :ok
+  def figure!(figure, path, opts \\ []), do: figure |> figure(path, opts) |> Ref.unwrap!()
+
+  @doc """
+  Saves `figure`'s hand pose (Poser's `SelectFigure`, then
+  `SaveLibraryHand(path)`, in one request). It selects `figure` and leaves it
+  selected. It writes the right hand only: no way to save a left hand was
+  found. It overwrites an existing file without asking and writes a `.png`
+  thumbnail beside it. A `:timeout` does not mean the save failed.
+
+  Option `:frames`, `{start, end}`, saves a frame range.
+
+  ## Examples
+
+      ExPoser.Library.Save.hand(figure, "C:\\\\Library\\\\Hand\\\\fist.hd2")
+      #=> {:ok, :ok}
+  """
+  @spec hand(Figure.t(), String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def hand(figure, path, opts \\ []) do
+    save_figure("SaveLibraryHand", figure, path, [:frames], opts, &frames_only!/1)
+  end
+
+  @doc "Like `hand/3`, but returns `:ok` and raises `ExPoser.Error` on failure."
+  @spec hand!(Figure.t(), String.t(), keyword()) :: :ok
+  def hand!(figure, path, opts \\ []), do: figure |> hand(path, opts) |> Ref.unwrap!()
+
+  @doc """
+  Saves the scene's lights (Poser's `SaveLibraryLight(path)`). It acts on the
+  scene and leaves the selection alone. It overwrites an existing file
+  without asking and writes a `.png` thumbnail beside it. A `:timeout` does
+  not mean the save failed.
+
+  Option `:frames`, `{start, end}`, saves a frame range.
+
+  ## Examples
+
+      ExPoser.Library.Save.light("C:\\\\Library\\\\Light\\\\three_point.lt2")
+      #=> {:ok, :ok}
+  """
+  @spec light(String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def light(path, opts \\ []) do
+    check_path!(path)
+    opts = Keyword.validate!(opts, [:server, :timeout, :frames])
+    {frames, opts} = Keyword.pop(opts, :frames)
+    run([{:scene, "SaveLibraryLight", [path | frames_args!(frames)]}], opts)
+  end
+
+  @doc "Like `light/2`, but returns `:ok` and raises `ExPoser.Error` on failure."
+  @spec light!(String.t(), keyword()) :: :ok
+  def light!(path, opts \\ []), do: path |> light(opts) |> Ref.unwrap!()
+
+  @doc """
+  Saves `figure`'s pose (Poser's `SelectFigure`, then `SaveLibraryPose(path)`,
+  in one request). It selects `figure` and leaves it selected. It overwrites
+  an existing file without asking and writes a `.png` thumbnail beside it. A
+  `:timeout` does not mean the save failed.
+
+  Options: `:include_morphs`, a boolean sent as `1` or `0`, and `:frames`,
+  `{start, end}`, which saves a frame range. `frames:` without
+  `include_morphs:` raises `ArgumentError`, because Poser takes
+  `include_morphs` first.
+
+  ## Examples
+
+      ExPoser.Library.Save.pose(figure, "C:\\\\Library\\\\Pose\\\\walk.pz2", include_morphs: true)
+      #=> {:ok, :ok}
+  """
+  @spec pose(Figure.t(), String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def pose(figure, path, opts \\ []) do
+    save_figure("SaveLibraryPose", figure, path, [:include_morphs, :frames], opts, &pose_args!/1)
+  end
+
+  @doc "Like `pose/3`, but returns `:ok` and raises `ExPoser.Error` on failure."
+  @spec pose!(Figure.t(), String.t(), keyword()) :: :ok
+  def pose!(figure, path, opts \\ []), do: figure |> pose(path, opts) |> Ref.unwrap!()
+
+  @doc """
+  Saves a preview image of the scene (Poser's `SaveLibraryPreview(path)`). It
+  acts on the scene and leaves the selection alone. It overwrites an existing
+  file without asking, and also writes a `.png` thumbnail beside it. A
+  `:timeout` does not mean the save failed.
+
+  ## Examples
+
+      ExPoser.Library.Save.preview("C:\\\\Library\\\\preview.png")
+      #=> {:ok, :ok}
+  """
+  @spec preview(String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def preview(path, opts \\ []) do
+    check_path!(path)
+    opts = Keyword.validate!(opts, [:server, :timeout])
+    run([{:scene, "SaveLibraryPreview", [path]}], opts)
+  end
+
+  @doc "Like `preview/2`, but returns `:ok` and raises `ExPoser.Error` on failure."
+  @spec preview!(String.t(), keyword()) :: :ok
+  def preview!(path, opts \\ []), do: path |> preview(opts) |> Ref.unwrap!()
+
+  defp check_path!(path) do
+    unless is_binary(path) and String.valid?(path) do
+      raise ArgumentError, "path must be a UTF-8 string, got #{inspect(path)}"
+    end
+  end
+
+  defp frames_args!(nil), do: []
+
+  defp frames_args!({first, last})
+       when is_integer(first) and is_integer(last) and first >= 0 and last >= 0,
+       do: [1, first, last]
+
+  defp frames_args!(other) do
+    raise ArgumentError,
+          "frames must be {start, end} with non-negative integers, got #{inspect(other)}"
+  end
+
+  defp frames_only!(opts), do: opts |> Keyword.get(:frames) |> frames_args!()
+
+  defp morphs_args!(nil), do: []
+  defp morphs_args!(true), do: [1]
+  defp morphs_args!(false), do: [0]
+
+  defp morphs_args!(other),
+    do: raise(ArgumentError, "include_morphs must be true or false, got #{inspect(other)}")
+
+  defp pose_args!(opts) do
+    morphs = Keyword.get(opts, :include_morphs)
+    frames = Keyword.get(opts, :frames)
+
+    if frames != nil and morphs == nil do
+      raise ArgumentError, "frames needs include_morphs, which Poser takes first"
+    end
+
+    morphs_args!(morphs) ++ frames_args!(frames)
+  end
+
+  defp run(calls, opts) do
+    batch =
+      Enum.reduce(calls, Batch.new(), fn {ref, method, args}, batch ->
+        Batch.call(batch, ref, method, args)
+      end)
+
+    with {:ok, _} <- Batch.run(batch, opts), do: {:ok, :ok}
+  end
+
+  # `extra` names the function's own options; `encode` turns them into the
+  # positional arguments after the path.
+  defp save_figure(method, %Figure{} = figure, path, extra, opts, encode) do
+    check_path!(path)
+    opts = Keyword.validate!(opts, [:server, :timeout] ++ extra)
+    {own, opts} = Keyword.split(opts, extra)
+    args = [path | encode.(own)]
+    run([{:scene, "SelectFigure", [figure]}, {:scene, method, args}], opts)
+  end
+
+  defp save_figure(method, other, _path, _extra, _opts, _encode) do
+    raise ArgumentError, "#{method} takes a figure, got #{inspect(other)}"
+  end
+end
