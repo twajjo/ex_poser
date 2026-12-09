@@ -1,16 +1,18 @@
 defmodule ExPoser.Library.Save do
   @moduledoc """
-  Saves the scene, or a figure, to library files: poses, hands, faces,
-  figures, lights, cameras and a preview image. Each function wraps one
-  PoserPython call, named in its doc, and returns `{:ok, :ok}`. Paths are on
-  Poser's machine.
+  Saves the scene, a figure or an actor to library files: poses, hands,
+  faces, figures, hair, props, lights, cameras and a preview image. Each
+  function wraps one PoserPython call, named in its doc, and returns
+  `{:ok, :ok}`. Paths are on Poser's machine.
 
   ## Selection
 
   `face/3`, `figure/3`, `hand/3` and `pose/3` save Poser's current figure, so
   they send `SelectFigure` and the save in one request. That changes the
-  scene's selection and leaves it on the figure. `camera/2`, `light/2` and
-  `preview/2` save the scene and leave the selection alone.
+  scene's selection and leaves it on the figure. `hair/3` and `prop/3` do the
+  same with an actor: they send `SelectActor` and the save in one request, and
+  leave the selection on the actor. `camera/2`, `light/2` and `preview/2` save
+  the scene and leave the selection alone.
 
   ## Files
 
@@ -33,7 +35,7 @@ defmodule ExPoser.Library.Save do
   request.
   """
 
-  alias ExPoser.{Batch, Error, Figure, Ref}
+  alias ExPoser.{Actor, Batch, Error, Figure, Ref}
 
   @doc """
   Saves the scene's cameras (Poser's `SaveLibraryCamera(path)`). It acts on
@@ -101,6 +103,25 @@ defmodule ExPoser.Library.Save do
   @doc "Like `figure/3`, but returns `:ok` and raises `ExPoser.Error` on failure."
   @spec figure!(Figure.t(), String.t(), keyword()) :: :ok
   def figure!(figure, path, opts \\ []), do: figure |> figure(path, opts) |> Ref.unwrap!()
+
+  @doc """
+  Saves the hair `actor` (Poser's `SelectActor`, then `SaveLibraryHair(path)`,
+  in one request). The select changes the selection and leaves it on
+  `actor`. It overwrites an existing file without asking and writes a `.png`
+  thumbnail beside it. Poser writes the hair's parent as `UNIVERSE`. A
+  `:timeout` does not mean the save failed.
+
+  ## Examples
+
+      ExPoser.Library.Save.hair(hair, "C:\\\\Library\\\\Hair\\\\long.hr2")
+      #=> {:ok, :ok}
+  """
+  @spec hair(Actor.t(), String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def hair(actor, path, opts \\ []), do: save_actor("SaveLibraryHair", actor, path, opts)
+
+  @doc "Like `hair/3`, but returns `:ok` and raises `ExPoser.Error` on failure."
+  @spec hair!(Actor.t(), String.t(), keyword()) :: :ok
+  def hair!(actor, path, opts \\ []), do: actor |> hair(path, opts) |> Ref.unwrap!()
 
   @doc """
   Saves `figure`'s hand pose (Poser's `SelectFigure`, then
@@ -197,6 +218,29 @@ defmodule ExPoser.Library.Save do
   @spec preview!(String.t(), keyword()) :: :ok
   def preview!(path, opts \\ []), do: path |> preview(opts) |> Ref.unwrap!()
 
+  @doc """
+  Saves the prop `actor` (Poser's `SelectActor`, then `SaveLibraryProp(path)`,
+  in one request). The select changes the selection and leaves it on
+  `actor`. It overwrites an existing file without asking and writes a `.png`
+  thumbnail beside it. A `:timeout` does not mean the save failed.
+
+  For a prop with a parent, Poser shows a dialog asking whether to save it as
+  a smart prop. The call waits until someone answers in Poser, so it can time
+  out. Answering Yes wrote `smartparent` with the parent. PoserPython has no
+  way to answer or avoid the dialog.
+
+  ## Examples
+
+      ExPoser.Library.Save.prop(prop, "C:\\\\Library\\\\Props\\\\hat.pp2")
+      #=> {:ok, :ok}
+  """
+  @spec prop(Actor.t(), String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def prop(actor, path, opts \\ []), do: save_actor("SaveLibraryProp", actor, path, opts)
+
+  @doc "Like `prop/3`, but returns `:ok` and raises `ExPoser.Error` on failure."
+  @spec prop!(Actor.t(), String.t(), keyword()) :: :ok
+  def prop!(actor, path, opts \\ []), do: actor |> prop(path, opts) |> Ref.unwrap!()
+
   defp check_path!(path) do
     unless is_binary(path) and String.valid?(path) do
       raise ArgumentError, "path must be a UTF-8 string, got #{inspect(path)}"
@@ -241,6 +285,16 @@ defmodule ExPoser.Library.Save do
       end)
 
     with {:ok, _} <- Batch.run(batch, opts), do: {:ok, :ok}
+  end
+
+  defp save_actor(method, %Actor{} = actor, path, opts) do
+    check_path!(path)
+    opts = Keyword.validate!(opts, [:server, :timeout])
+    run([{:scene, "SelectActor", [actor]}, {:scene, method, [path]}], opts)
+  end
+
+  defp save_actor(method, other, _path, _opts) do
+    raise ArgumentError, "#{method} takes an actor, got #{inspect(other)}"
   end
 
   # `extra` names the function's own options; `encode` turns them into the
