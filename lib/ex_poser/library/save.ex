@@ -1,9 +1,9 @@
 defmodule ExPoser.Library.Save do
   @moduledoc """
   Saves the scene, a figure or an actor to library files: poses, hands,
-  faces, figures, hair, props, lights, cameras and a preview image. Each
-  function wraps one PoserPython call, named in its doc, and returns
-  `{:ok, :ok}`. Paths are on Poser's machine.
+  faces, figures, hair, props, lights, cameras, material collections, material
+  sets and a preview image. Each function wraps one PoserPython call, named
+  in its doc, and returns `{:ok, :ok}`. Paths are on Poser's machine.
 
   ## Selection
 
@@ -11,8 +11,10 @@ defmodule ExPoser.Library.Save do
   they send `SelectFigure` and the save in one request. That changes the
   scene's selection and leaves it on the figure. `hair/3` and `prop/3` do the
   same with an actor: they send `SelectActor` and the save in one request, and
-  leave the selection on the actor. `camera/2`, `light/2` and `preview/2` save
-  the scene and leave the selection alone.
+  leave the selection on the actor. `material_collection/3` and
+  `material_set/3` act on the actor or material they are given and leave the
+  selection alone. `camera/2`, `light/2` and `preview/2` save the scene and
+  leave the selection alone.
 
   ## Files
 
@@ -35,7 +37,7 @@ defmodule ExPoser.Library.Save do
   request.
   """
 
-  alias ExPoser.{Actor, Batch, Error, Figure, Ref}
+  alias ExPoser.{Actor, Batch, Error, Figure, Material, Ref}
 
   @doc """
   Saves the scene's cameras (Poser's `SaveLibraryCamera(path)`). It acts on
@@ -170,6 +172,71 @@ defmodule ExPoser.Library.Save do
   @doc "Like `light/2`, but returns `:ok` and raises `ExPoser.Error` on failure."
   @spec light!(String.t(), keyword()) :: :ok
   def light!(path, opts \\ []), do: path |> light(opts) |> Ref.unwrap!()
+
+  @doc """
+  Saves the materials of `actor` that are flagged selected (the actor's
+  `SaveMaterialCollection(path)`). It acts on `actor` and does not select. It
+  overwrites an existing file without asking and writes a `.png` thumbnail
+  beside it. A `:timeout` does not mean the save failed.
+
+  Poser saves only the materials flagged with `SetSelected(1)`. With none
+  flagged it writes an empty collection. `SelectMaterial` does not count.
+  This function does not flag or unflag anything.
+
+  ## Examples
+
+      ExPoser.Material.set(material, :selected, 1)
+      ExPoser.Library.Save.material_collection(actor, "C:\\\\Library\\\\mats.mc6")
+      #=> {:ok, :ok}
+  """
+  @spec material_collection(Actor.t(), String.t(), keyword()) ::
+          {:ok, :ok} | {:error, Error.t()}
+  def material_collection(actor, path, opts \\ [])
+
+  def material_collection(%Actor{} = actor, path, opts) do
+    check_path!(path)
+    opts = Keyword.validate!(opts, [:server, :timeout])
+    run([{actor, "SaveMaterialCollection", [path]}], opts)
+  end
+
+  def material_collection(other, _path, _opts) do
+    raise ArgumentError, "material_collection takes an actor, got #{inspect(other)}"
+  end
+
+  @doc "Like `material_collection/3`, but returns `:ok` and raises `ExPoser.Error` on failure."
+  @spec material_collection!(Actor.t(), String.t(), keyword()) :: :ok
+  def material_collection!(actor, path, opts \\ []),
+    do: actor |> material_collection(path, opts) |> Ref.unwrap!()
+
+  @doc """
+  Saves `material` as a material set (the material's `SaveMaterialSet(path)`).
+  It acts on that material and does not select. It overwrites an existing
+  file without asking and writes a `.png` thumbnail beside it. Poser writes
+  the material under `actor $CURRENT`. A `:timeout` does not mean the save
+  failed.
+
+  ## Examples
+
+      ExPoser.Library.Save.material_set(material, "C:\\\\Library\\\\Materials\\\\gold.mt5")
+      #=> {:ok, :ok}
+  """
+  @spec material_set(Material.t(), String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def material_set(material, path, opts \\ [])
+
+  def material_set(%Material{} = material, path, opts) do
+    check_path!(path)
+    opts = Keyword.validate!(opts, [:server, :timeout])
+    run([{material, "SaveMaterialSet", [path]}], opts)
+  end
+
+  def material_set(other, _path, _opts) do
+    raise ArgumentError, "material_set takes a material, got #{inspect(other)}"
+  end
+
+  @doc "Like `material_set/3`, but returns `:ok` and raises `ExPoser.Error` on failure."
+  @spec material_set!(Material.t(), String.t(), keyword()) :: :ok
+  def material_set!(material, path, opts \\ []),
+    do: material |> material_set(path, opts) |> Ref.unwrap!()
 
   @doc """
   Saves `figure`'s pose (Poser's `SelectFigure`, then `SaveLibraryPose(path)`,
