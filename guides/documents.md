@@ -46,6 +46,10 @@ and after 15 seconds every client drops and reconnects. PoserPython has
 no call that says whether a scene has unsaved changes, so ExPoser can't
 know in advance whether a dialog will appear.
 
+Not every dialog stops the bridge. During a library dialog, such as the
+one `ExPoser.Library.Load.hand/3` can show, other requests were answered.
+[Limitations](limitations.md) compares the kinds.
+
 If someone at Poser cancels the dialog, `open/2` still returns
 `{:ok, :ok}` and the old scene stays open. `path/1` shows which file is
 actually open.
