@@ -39,6 +39,7 @@ defmodule ExPoser.MixProject do
         "guides/materials.md",
         "guides/rendering.md",
         "guides/documents.md",
+        "guides/library.md",
         "guides/errors.md",
         "guides/generated-api.md",
         "guides/idiomatic-api.cheatmd",
@@ -56,6 +57,7 @@ defmodule ExPoser.MixProject do
           "guides/materials.md",
           "guides/rendering.md",
           "guides/documents.md",
+          "guides/library.md",
           "guides/errors.md",
           "guides/generated-api.md"
         ],
