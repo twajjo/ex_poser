@@ -8,10 +8,11 @@ defmodule ExPoser.Library do
   wrap PoserPython's `LoadLibrary*` and `SaveLibrary*` calls, one function each.
   `Selection` selects the current figure or actor.
 
-  The loading and saving functions that take a target (a figure, an actor
-  or a material) change the scene's selection, because PoserPython works on
-  the current figure or actor. They select the target first. The selection
-  stays as they left it, so read it before and restore it if it matters.
+  Many of these calls work on Poser's current figure or actor. Those
+  functions select the one they are given first, and leave it selected.
+  Loading a figure, prop or hair leaves the new item selected. Light, camera,
+  material and preview functions leave the selection alone.
+  [Library content](library.md) has the whole picture.
 
   Options for every function: `:server`, `:timeout`. A bad argument or
   option raises `ArgumentError` before any request.

@@ -86,6 +86,10 @@ defmodule ExPoser.MixProject do
           ExPoser.FireFly,
           ExPoser.SuperFly,
           ExPoser.Document,
+          ExPoser.Library,
+          ExPoser.Library.Load,
+          ExPoser.Library.Save,
+          ExPoser.Selection,
           ExPoser.Parameter,
           ExPoser.Batch
         ],
