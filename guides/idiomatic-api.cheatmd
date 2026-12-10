@@ -353,6 +353,29 @@ ExPoser.Document.path!()
 {:ok, nil} = ExPoser.Api.open_document(path)
 ```
 
+## Load a pose onto a figure
+{: .col-2}
+
+### Idiomatic
+
+```elixir
+# one request: select the figure, then load
+:ok = ExPoser.Library.Load.pose!(fig, path)
+# fig stays selected
+```
+
+### ExPoser.Api
+
+```elixir
+# two requests: something can change the
+# selection between them
+{:ok, scene} = ExPoser.Api.scene()
+{:ok, h} = ExPoser.Api.SceneType.figure(scene, "Figure 1")
+{:ok, nil} = ExPoser.Api.SceneType.select_figure(scene, h)
+{:ok, nil} = ExPoser.Api.SceneType.load_library_pose(scene, path)
+ExPoser.Client.release([scene, h])
+```
+
 ## Get a handle
 {: .col-2}
 
