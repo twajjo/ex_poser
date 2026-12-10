@@ -3,7 +3,7 @@ defmodule ExPoser.Library.SaveTest do
 
   import PoserTest.ClientCase
 
-  alias ExPoser.{Actor, Client, Figure, Scene}
+  alias ExPoser.{Actor, Client, Figure, Material, Scene}
   alias ExPoser.Library.Save
 
   setup do
@@ -14,6 +14,7 @@ defmodule ExPoser.Library.SaveTest do
   test "bad arguments raise before any request", %{c: c} do
     figure = Scene.figure!("figure 1", server: c)
     actor = %Actor{internal: "chest", name: "chest"}
+    material = %Material{owner: actor, name: "Skin"}
     before = Client.request_count(server: c)
     assert_raise ArgumentError, fn -> Save.camera("/c.cm2", frames: {-1, 2}, server: c) end
     assert_raise ArgumentError, fn -> Save.camera("/c.cm2", frames: [0, 2], server: c) end
@@ -39,6 +40,20 @@ defmodule ExPoser.Library.SaveTest do
     assert_raise ArgumentError, fn -> Save.prop(actor, <<255>>, server: c) end
     assert_raise ArgumentError, fn -> Save.hair(actor, "/h.hr2", nope: 1, server: c) end
     assert_raise ArgumentError, fn -> Save.prop(actor, "/p.pp2", nope: 1, server: c) end
+    assert_raise ArgumentError, fn -> Save.material_collection(figure, "/m.mc6", server: c) end
+    assert_raise ArgumentError, fn -> Save.material_collection(material, "/m.mc6", server: c) end
+    assert_raise ArgumentError, fn -> Save.material_set(actor, "/m.mt5", server: c) end
+    assert_raise ArgumentError, fn -> Save.material_collection(actor, <<255>>, server: c) end
+    assert_raise ArgumentError, fn -> Save.material_set(material, <<255>>, server: c) end
+
+    assert_raise ArgumentError, fn ->
+      Save.material_collection(actor, "/m.mc6", nope: 1, server: c)
+    end
+
+    assert_raise ArgumentError, fn ->
+      Save.material_set(material, "/m.mt5", nope: 1, server: c)
+    end
+
     assert Client.request_count(server: c) == before
     assert_no_handles(c)
   end
@@ -56,7 +71,10 @@ defmodule ExPoser.Library.SaveTest do
     assert Save.pose!(figure, Path.join(dir, "p.pz2"), server: c) == :ok
     assert Save.preview!(Path.join(dir, "v.png"), server: c) == :ok
     assert Save.prop!(actor, Path.join(dir, "q.pp2"), server: c) == :ok
-    assert length(calls(c)) == 9
+    [material | _] = Actor.materials!(actor, server: c)
+    assert Save.material_collection!(actor, Path.join(dir, "m.mc6"), server: c) == :ok
+    assert Save.material_set!(material, Path.join(dir, "m.mt5"), server: c) == :ok
+    assert length(calls(c)) == 11
     assert_no_handles(c)
   end
 
@@ -151,6 +169,43 @@ defmodule ExPoser.Library.SaveTest do
   end
 
   @tag :tmp_dir
+  test "material_collection saves only flagged materials", %{c: c, tmp_dir: dir} do
+    figure = Scene.figure!("figure 1", server: c)
+    actor = Figure.actor!(figure, "hip", server: c)
+    # The fake gives an actor one material, so the save is made twice: with
+    # nothing flagged the file is empty, and with the material flagged it
+    # holds that material's name. A save of every material or of none fails one.
+    [material] = Actor.materials!(actor, server: c)
+    none = Path.join(dir, "none.mc6")
+    path = Path.join(dir, "m.mc6")
+    assert {:ok, :ok} = Save.material_collection(actor, none, server: c)
+    assert File.read!(none) == ""
+    assert {:ok, _} = Material.set(material, :selected, 1, server: c)
+    before = Client.request_count(server: c)
+    assert {:ok, :ok} = Save.material_collection(actor, path, server: c)
+    # One batch, plus the release of the handle it looked up.
+    assert Client.request_count(server: c) == before + 2
+    assert File.read!(path) == material.name <> "\n"
+    assert {"SaveMaterialCollection", {^path}, _, _} = c |> calls() |> List.last()
+    assert_no_handles(c)
+  end
+
+  @tag :tmp_dir
+  test "material_set saves the material", %{c: c, tmp_dir: dir} do
+    figure = Scene.figure!("figure 1", server: c)
+    actor = Figure.actor!(figure, "hip", server: c)
+    [material | _] = Actor.materials!(actor, server: c)
+    path = Path.join(dir, "m.mt5")
+    before = Client.request_count(server: c)
+    assert {:ok, :ok} = Save.material_set(material, path, server: c)
+    # One batch, plus the release of the handle it looked up.
+    assert Client.request_count(server: c) == before + 2
+    assert File.exists?(path)
+    assert {"SaveMaterialSet", {^path}, _, _} = c |> calls() |> List.last()
+    assert_no_handles(c)
+  end
+
+  @tag :tmp_dir
   test "pose include_morphs and frames send in Poser's order", %{c: c, tmp_dir: dir} do
     figure = Scene.figure!("figure 1", server: c)
     p = Path.join(dir, "p.pz2")
@@ -178,8 +233,15 @@ defmodule ExPoser.Library.SaveTest do
     assert File.exists?(path)
     assert File.exists?(Path.join(dir, "walk.png"))
 
-    for {fun, file} <- [{&Save.hair/3, "r.hr2"}, {&Save.prop/3, "q.pp2"}] do
-      assert {:ok, :ok} = fun.(actor, Path.join(dir, file), server: c)
+    [material | _] = Actor.materials!(actor, server: c)
+
+    for {fun, target, file} <- [
+          {&Save.hair/3, actor, "r.hr2"},
+          {&Save.material_collection/3, actor, "m.mc6"},
+          {&Save.material_set/3, material, "m.mt5"},
+          {&Save.prop/3, actor, "q.pp2"}
+        ] do
+      assert {:ok, :ok} = fun.(target, Path.join(dir, file), server: c)
       assert File.exists?(Path.join(dir, file))
       assert File.exists?(Path.join(dir, Path.rootname(file) <> ".png"))
     end
