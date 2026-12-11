@@ -30,6 +30,7 @@ defmodule ExPoser.Scene do
   """
 
   alias ExPoser.{Actor, Batch, Camera, Client, Error, Figure, Light, Ref, ShaderTree}
+  alias ExPoser.Scene.Build
 
   @doc group: "Lookup"
   @doc """
@@ -54,7 +55,7 @@ defmodule ExPoser.Scene do
       :scene,
       "Actors",
       name,
-      &build_actor/1,
+      &Build.actor/1,
       opts,
       ["IsBodyPart"],
       &scene_level?/1
@@ -89,7 +90,7 @@ defmodule ExPoser.Scene do
     opts = run_opts(opts)
 
     with {:ok, rows} <- Ref.children(:scene, "Actors", ["IsBodyPart"], opts),
-         do: {:ok, rows |> Enum.filter(&scene_level?/1) |> Enum.map(&build_actor/1)}
+         do: {:ok, rows |> Enum.filter(&scene_level?/1) |> Enum.map(&Build.actor/1)}
   end
 
   @doc group: "Lookup"
@@ -128,11 +129,6 @@ defmodule ExPoser.Scene do
   @spec background_tree() :: ShaderTree.t()
   def background_tree, do: %ShaderTree{owner: :background}
 
-  @doc false
-  def build_actor(row), do: %Actor{figure: nil, internal: row["InternalName"], name: row["Name"]}
-  @doc false
-  def build_figure(row), do: %Figure{internal: row["InternalName"], name: row["Name"]}
-
   @doc group: "Lights and cameras"
   @doc """
   Finds a camera by internal name (`"MAIN_CAMERA"`) or by display name, with
@@ -149,7 +145,7 @@ defmodule ExPoser.Scene do
     opts = run_opts(opts)
     guess = %Actor{figure: nil, internal: name, name: name}
 
-    Ref.lookup(guess, :scene, "Cameras", name, &build_camera/1, opts, ["IsCamera"], &camera?/1)
+    Ref.lookup(guess, :scene, "Cameras", name, &Build.camera/1, opts, ["IsCamera"], &camera?/1)
   end
 
   @doc group: "Lights and cameras"
@@ -178,7 +174,7 @@ defmodule ExPoser.Scene do
     opts = run_opts(opts)
 
     with {:ok, rows} <- Ref.children(:scene, "Cameras", [], opts),
-         do: {:ok, Enum.map(rows, &build_camera/1)}
+         do: {:ok, Enum.map(rows, &Build.camera/1)}
   end
 
   @doc group: "Lights and cameras"
@@ -216,7 +212,7 @@ defmodule ExPoser.Scene do
     case Client.batch(ops, opts) do
       {:ok, [_, _, internal, name] = results} ->
         Ref.release_in(results, opts)
-        {:ok, build_camera(%{"InternalName" => internal, "Name" => name})}
+        {:ok, Build.camera(%{"InternalName" => internal, "Name" => name})}
 
       {:error, %Error{kind: :batch_failed, details: %{partial: partial}} = error} ->
         Ref.release_in(partial, opts)
@@ -260,7 +256,7 @@ defmodule ExPoser.Scene do
   def figure(name, opts \\ []) when is_binary(name) do
     opts = run_opts(opts)
     guess = %Figure{internal: name, name: name}
-    Ref.lookup(guess, :scene, "Figures", name, &build_figure/1, opts)
+    Ref.lookup(guess, :scene, "Figures", name, &Build.figure/1, opts)
   end
 
   @doc group: "Lookup"
@@ -289,7 +285,7 @@ defmodule ExPoser.Scene do
     opts = run_opts(opts)
 
     with {:ok, rows} <- Ref.children(:scene, "Figures", [], opts),
-         do: {:ok, Enum.map(rows, &build_figure/1)}
+         do: {:ok, Enum.map(rows, &Build.figure/1)}
   end
 
   @doc group: "Lookup"
@@ -370,7 +366,7 @@ defmodule ExPoser.Scene do
     opts = run_opts(opts)
     guess = %Actor{figure: nil, internal: name, name: name}
 
-    Ref.lookup(guess, :scene, "Lights", name, &build_light/1, opts, ["IsLight"], &light?/1)
+    Ref.lookup(guess, :scene, "Lights", name, &Build.light/1, opts, ["IsLight"], &light?/1)
   end
 
   @doc group: "Lights and cameras"
@@ -399,7 +395,7 @@ defmodule ExPoser.Scene do
     opts = run_opts(opts)
 
     with {:ok, rows} <- Ref.children(:scene, "Lights", [], opts),
-         do: {:ok, Enum.map(rows, &build_light/1)}
+         do: {:ok, Enum.map(rows, &Build.light/1)}
   end
 
   @doc group: "Lights and cameras"
@@ -495,9 +491,6 @@ defmodule ExPoser.Scene do
   """
   @spec set_frame!(non_neg_integer(), keyword()) :: term()
   def set_frame!(n, opts \\ []), do: n |> set_frame(opts) |> Ref.unwrap!()
-
-  defp build_camera(row), do: %Camera{actor: build_actor(row)}
-  defp build_light(row), do: %Light{actor: build_actor(row)}
 
   # Poser reports IsCamera and IsLight as 0/1; the fake may send a boolean.
   defp camera?(%{"IsCamera" => v}), do: v not in [0, false, nil]
