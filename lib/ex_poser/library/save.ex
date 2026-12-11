@@ -18,9 +18,9 @@ defmodule ExPoser.Library.Save do
 
   ## Files
 
-  Every save overwrites an existing file without asking, and writes a `.png`
-  thumbnail with the same base name beside it (`x.pz2` makes `x.png`). ExPoser
-  checks neither.
+  Every save overwrites an existing file without asking. Every save but
+  `preview/2` also writes a `.png` thumbnail with the same base name beside
+  it (`x.pz2` makes `x.png`). ExPoser checks neither.
 
   A `:timeout` error does not mean the save failed. Read the file to find out.
 
@@ -266,8 +266,9 @@ defmodule ExPoser.Library.Save do
   @doc """
   Saves a preview image of the scene (Poser's `SaveLibraryPreview(path)`). It
   acts on the scene and leaves the selection alone. It overwrites an existing
-  file without asking, and also writes a `.png` thumbnail beside it. A
-  `:timeout` does not mean the save failed.
+  file without asking. The file is a PNG, and with a `.png` path no separate
+  thumbnail appeared (other extensions weren't tried). A `:timeout` does not
+  mean the save failed.
 
   ## Examples
 

@@ -45,13 +45,16 @@ The message names them: `ambiguous: "Andy" matches Figure 1, Figure 3`.
 
 `ExPoser.Library.Load.figure/2`, `prop/2` or `hair/3` sent the load, and the
 item Poser has as current afterwards is the one it had before, or there is
-none. Poser raises nothing for a file it can't find, so this is how a missing
-or empty file shows. `details` is nil.
+none. `details` is nil.
 
 ```elixir
-ExPoser.Library.Load.prop("C:\\Library\\Props\\missing.pp2")
+ExPoser.Library.Load.prop("C:\\Library\\Props\\empty.pp2")
 #=> {:error, %ExPoser.Error{kind: :not_loaded}}
 ```
+
+A missing file usually gives `:timeout` instead: Poser searches its runtimes
+for it and answers no requests meanwhile. See
+[Library content](library.md#calls-that-block).
 
 ### `:python`
 
