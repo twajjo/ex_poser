@@ -1,10 +1,10 @@
 defmodule ExPoser.Light.Props do
   @moduledoc false
   # Light properties: the property and enum tables, and the batch ops that
-  # read and write properties, dials and the colour. Used by `ExPoser.Light`
-  # and, through its `run_get`/`run_set`, by `ExPoser.Camera`.
+  # read and write properties, dials and the colour, and aiming. Used by
+  # `ExPoser.Light` and `ExPoser.Camera`.
 
-  alias ExPoser.{Batch, Client, Error, Light, Ref}
+  alias ExPoser.{Actor, Batch, Client, Error, Parameter, Ref}
 
   @props %{
     type: {"LightType", "SetLightType"},
@@ -34,10 +34,10 @@ defmodule ExPoser.Light.Props do
 
   @spec add_get(Batch.t(), struct(), term(), [String.t()] | nil, term()) :: Batch.t()
   def add_get(b, light, :color, colors, frame),
-    do: Enum.reduce(colors, b, &Batch.get(&2, Light.dial(light.actor, &1), frame: frame))
+    do: Enum.reduce(colors, b, &Batch.get(&2, dial(light.actor, &1), frame: frame))
 
   def add_get(b, light, key, _colors, frame) when is_binary(key),
-    do: Batch.get(b, Light.dial(light.actor, key), frame: frame)
+    do: Batch.get(b, dial(light.actor, key), frame: frame)
 
   def add_get(b, light, key, _colors, _frame) do
     {getter, _setter} = Map.fetch!(@props, key)
@@ -49,12 +49,12 @@ defmodule ExPoser.Light.Props do
     colors
     |> Enum.zip([r, g, bl])
     |> Enum.reduce(b, fn {name, value}, acc ->
-      Batch.set(acc, Light.dial(light.actor, name), value, frame: frame)
+      Batch.set(acc, dial(light.actor, name), value, frame: frame)
     end)
   end
 
   def add_set(b, light, {key, value}, _colors, frame) when is_binary(key),
-    do: Batch.set(b, Light.dial(light.actor, key), value, frame: frame)
+    do: Batch.set(b, dial(light.actor, key), value, frame: frame)
 
   def add_set(b, light, {key, value}, _colors, _frame) do
     {_getter, setter} = Map.fetch!(@props, key)
@@ -111,6 +111,11 @@ defmodule ExPoser.Light.Props do
     pairs
   end
 
+  # A dial of `actor`, named by its internal name. Shared with cameras.
+  @spec dial(Actor.t(), String.t()) :: Parameter.t()
+  def dial(%Actor{} = actor, internal) when is_binary(internal),
+    do: %Parameter{actor: actor, internal: internal, name: internal}
+
   @spec encode!(term(), term()) :: term()
   def encode!(:color, {r, g, b} = color) when is_number(r) and is_number(g) and is_number(b),
     do: color
@@ -129,6 +134,52 @@ defmodule ExPoser.Light.Props do
   def encode!(key, value) do
     check_key!(key)
     value
+  end
+
+  # Reads `keys` (strings are dials; atoms are checked by the caller) of an
+  # owner with an `actor` field, a light or a camera.
+  @spec run_get(struct(), [term()], keyword()) :: {:ok, map()} | {:error, Error.t()}
+  def run_get(owner, keys, opts) do
+    {frame, run} = split(opts)
+
+    with {:ok, colors} <- color_dials(owner, keys, run) do
+      batch = Enum.reduce(keys, Batch.new(), &add_get(&2, owner, &1, colors, frame))
+
+      with {:ok, results} <- Batch.run(batch, run) do
+        {:ok, keys |> decode_all(results) |> Map.new()}
+      end
+    end
+  end
+
+  # Aims a light or camera at a ref struct, or clears the target with nil.
+  @spec run_point_at(struct(), term(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def run_point_at(owner, target, opts) do
+    unless is_nil(target) or Ref.ref?(target) do
+      raise ArgumentError, "point_at target must be a ref struct or nil, got #{inspect(target)}"
+    end
+
+    opts = Keyword.validate!(opts, [:server, :timeout])
+    batch = Batch.call(Batch.new(), owner, "PointAt", [target])
+    with {:ok, _} <- Batch.run(batch, opts), do: {:ok, :ok}
+  end
+
+  # Sets `{key, value}` pairs, already checked and encoded, in order.
+  @spec run_set(struct(), [{term(), term()}], keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def run_set(owner, pairs, opts) do
+    {frame, run} = split(opts)
+
+    with {:ok, colors} <- color_dials(owner, Enum.map(pairs, &elem(&1, 0)), run) do
+      batch = Enum.reduce(pairs, Batch.new(), &add_set(&2, owner, &1, colors, frame))
+      with {:ok, _} <- Batch.run(batch, run), do: {:ok, :ok}
+    end
+  end
+
+  # Checks a light's options and splits them into the frame and the run
+  # options. `:mode` is accepted for `ExPoser.Light.apply/2`.
+  @spec split(keyword()) :: {term(), keyword()}
+  def split(opts) do
+    opts = Keyword.validate!(opts, [:frame, :mode, :server, :timeout])
+    {Batch.check_frame!(opts[:frame]), Keyword.take(opts, [:server, :timeout])}
   end
 
   # The property table: atom => {getter, setter}.
