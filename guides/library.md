@@ -31,7 +31,7 @@ PoserPython has no call for the library's scene files. They are ordinary
 | `prop/2` | the scene | Returns the new prop: one actor, even if the file holds several. |
 | `hair/3` | the figure | Returns the new hair, a scene-level actor whose parent in Poser is the figure's head. |
 | `pose/3` | the figure | Sets that figure's dials only. |
-| `hand/3` | the figure | Loads the right hand; `left: true` loads the left. Can show a dialog. |
+| `hand/3` | the figure | Loads the right hand. `left: true` asks Poser for the left; that wasn't tried on Poser 14. Can show a dialog. |
 | `face/3` | the figure | A face made for another figure type can change nothing, without an error. |
 | `light/2` | the scene | Replaces the light set: lights the file doesn't name are removed. |
 | `camera/2` | the scene | Sets the cameras the file names, and can add shadow cameras. |
@@ -145,7 +145,8 @@ it. In our test with `Load.figure/2` the search took about 10 minutes, and
 Poser answered no requests during it. Then it showed dialogs that someone
 had to dismiss. How far Poser searches is set in its
 General Preferences. For unattended use, check that a file exists before
-you load it.
+you load it. ExPoser has no call for that, so the application has to do it,
+for example through a share of Poser's folders.
 
 ## Timeouts
 
