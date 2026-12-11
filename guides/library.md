@@ -59,8 +59,9 @@ the scene to find that out.
 | `material_collection/3` | the actor's flagged materials | See below. |
 
 Every save returns `{:ok, :ok}`. **It overwrites an existing file without
-asking**, and writes a `.png` thumbnail with the same base name beside it:
-saving `walk.pz2` also writes `walk.png`, replacing any file of that name.
+asking**. Every save but `preview/2` also writes a `.png` thumbnail with the
+same base name beside it: saving `walk.pz2` also writes `walk.png`, replacing
+any file of that name. The preview's `.png` is the file itself.
 
 `frames: {start, end}` saves a range of frames. For `pose/3` it needs
 `:include_morphs` as well, because Poser takes that argument first:

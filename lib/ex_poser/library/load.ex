@@ -21,9 +21,13 @@ defmodule ExPoser.Library.Load do
   `CurrentActor`) before the load and again after it, and returns the item
   that is current afterwards. When there is none, or it is the one that was
   current before, the result is `{:error, %ExPoser.Error{kind: :not_loaded}}`.
-  Poser raises nothing for a file it can't find. It looks for the file in
-  its runtime on its own, and loads nothing if that fails. Another client
-  could change the selection between the two reads.
+  Another client could change the selection between the two reads.
+
+  A missing file is different. Poser raises nothing for it, but searches
+  its other runtimes. In a test with a figure file, Poser answered no
+  requests for about 10 minutes and then showed dialogs that someone had to
+  dismiss, so expect `:timeout` rather than `:not_loaded`. See
+  [Library content](library.md#calls-that-block).
 
   ## Dialogs and timeouts
 
@@ -89,10 +93,10 @@ defmodule ExPoser.Library.Load do
   load and reads `CurrentFigure` again. The load makes the new figure
   current, so it changes the selection.
 
-  When Poser can't find the file it searches its runtime for it, and loads
-  nothing if that fails. The result is then `:not_loaded`, as it is when the
-  current figure is the same one as before. A `:timeout` does not mean the
-  load failed. Another client could change the selection between the two
+  The result is `:not_loaded` when the current figure afterwards is the
+  same one as before. A missing file makes Poser search its runtimes and
+  answer no requests, for about 10 minutes in a test, so expect `:timeout`
+  (see the moduledoc). A `:timeout` does not mean the load failed. Another client could change the selection between the two
   steps.
 
   ## Examples
@@ -117,11 +121,10 @@ defmodule ExPoser.Library.Load do
   `LoadLibraryHair(path)` and reads `CurrentActor` again. It selects
   `figure` and leaves the hair as the current actor.
 
-  The hair is a scene-level actor, so its `figure` is `nil`. When Poser
-  can't find the file it searches its runtime for it, and loads nothing if
-  that fails. The result is then `:not_loaded`, as it is when the current
-  actor is the same one as before. A `:timeout` does not mean the load
-  failed. Another client could change the selection between the two steps.
+  The hair is a scene-level actor, so its `figure` is `nil`. The result is
+  `:not_loaded` when the current actor afterwards is the same one as
+  before. A missing file makes Poser search its runtimes (see the
+  moduledoc). A `:timeout` does not mean the load failed. Another client could change the selection between the two steps.
 
   ## Examples
 
@@ -214,12 +217,12 @@ defmodule ExPoser.Library.Load do
   A collection with materials the actor lacks makes Poser show the dialog
   "material does not exist, create it?", and the call waits until someone
   answers it in Poser. Yes adds the missing materials and leaves existing
-  ones untouched. The call can take many seconds even without a dialog, so
-  pass a long `:timeout`.
+  ones untouched. In a test the call took 25 s, which included the time the
+  dialog was up.
 
   ## Examples
 
-      ExPoser.Library.Load.material_collection(actor, "C:\\\\Library\\\\mats.mc6", timeout: 60_000)
+      ExPoser.Library.Load.material_collection(actor, "C:\\\\Library\\\\mats.mc6")
       #=> {:ok, :ok}
   """
   @spec material_collection(Actor.t(), String.t(), keyword()) ::
@@ -295,10 +298,9 @@ defmodule ExPoser.Library.Load do
 
   It returns the current actor only: one actor, even from a file that holds
   several props. The prop is a scene-level actor, so its `figure` is `nil`.
-  When Poser can't find the file it searches its runtime for it, and loads
-  nothing if that fails. The result is then `:not_loaded`, as it is when the
-  current actor is the same one as before. A `:timeout` does not mean the
-  load failed. Another client could change the selection between the two
+  The result is `:not_loaded` when the current actor afterwards is the same
+  one as before. A missing file makes Poser search its runtimes (see the
+  moduledoc). A `:timeout` does not mean the load failed. Another client could change the selection between the two
   steps.
 
   ## Examples
