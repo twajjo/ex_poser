@@ -21,13 +21,12 @@ defmodule ExPoser.Library do
   alias ExPoser.{Client, Error, Ref}
 
   @doc """
-  Poser's content root folder, the first library (Poser's
-  `ContentRootLocation()`).
+  Poser's content root folder (Poser's `ContentRootLocation()`).
 
   ## Examples
 
       ExPoser.Library.content_root()
-      #=> {:ok, "C:\\\\Users\\\\me\\\\Documents\\\\Poser 12 Content\\\\Runtime\\\\Libraries"}
+      #=> {:ok, "D:\\\\Users\\\\Public\\\\Documents\\\\Poser 14 Content"}
   """
   @spec content_root(keyword()) :: {:ok, String.t()} | {:error, Error.t()}
   def content_root(opts \\ []), do: call_library("ContentRootLocation", opts)

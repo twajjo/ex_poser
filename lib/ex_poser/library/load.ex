@@ -1,9 +1,10 @@
 defmodule ExPoser.Library.Load do
   @moduledoc """
-  Loads poses, hands, faces, lights, cameras, material sets and material
-  collections from library files into the scene. Each function wraps one
-  PoserPython call, named in its doc, and returns `{:ok, :ok}`. Paths are on
-  Poser's machine.
+  Loads figures, props, hair, poses, hands, faces, lights, cameras, material
+  sets and material collections from library files into the scene. Each
+  function wraps one PoserPython call, named in its doc. `figure/2`,
+  `prop/2` and `hair/3` return the new item; the others return
+  `{:ok, :ok}`. Paths are on Poser's machine.
 
   ## Selection
 
@@ -163,7 +164,8 @@ defmodule ExPoser.Library.Load do
   leaves it selected.
 
   Option `:left`, a boolean, is sent as `1` or `0`. Without it only the
-  path is sent, and Poser loads the right hand.
+  path is sent, and Poser loads the right hand. `left: true` wasn't tried
+  on Poser 14.
 
   A hand pose for another figure type makes Poser show the dialog "pose not
   intended for a figure of this type", and the call waits until someone
