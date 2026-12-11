@@ -45,7 +45,8 @@ defmodule ExPoser.Library.Load do
   option raises `ArgumentError` before any request.
   """
 
-  alias ExPoser.{Actor, Batch, Error, Figure, Material, Ref, Scene}
+  alias ExPoser.{Actor, Batch, Error, Figure, Material, Ref}
+  alias ExPoser.Scene.Build
 
   @doc """
   Loads a camera file (Poser's `LoadLibraryCamera(path)`). It acts on the
@@ -109,7 +110,7 @@ defmodule ExPoser.Library.Load do
   def figure(path, opts \\ []) do
     check_path!(path)
     opts = Keyword.validate!(opts, [:server, :timeout])
-    new_item([], "LoadLibraryFigure", path, "CurrentFigure", &Scene.build_figure/1, opts)
+    new_item([], "LoadLibraryFigure", path, "CurrentFigure", &Build.figure/1, opts)
   end
 
   @doc "Like `figure/2`, but returns the figure and raises `ExPoser.Error` on failure."
@@ -144,7 +145,7 @@ defmodule ExPoser.Library.Load do
       "LoadLibraryHair",
       path,
       "CurrentActor",
-      &Scene.build_actor/1,
+      &Build.actor/1,
       opts
     )
   end
@@ -314,7 +315,7 @@ defmodule ExPoser.Library.Load do
   def prop(path, opts \\ []) do
     check_path!(path)
     opts = Keyword.validate!(opts, [:server, :timeout])
-    new_item([], "LoadLibraryProp", path, "CurrentActor", &Scene.build_actor/1, opts)
+    new_item([], "LoadLibraryProp", path, "CurrentActor", &Build.actor/1, opts)
   end
 
   @doc "Like `prop/2`, but returns the actor and raises `ExPoser.Error` on failure."
