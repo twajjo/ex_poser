@@ -127,7 +127,10 @@ changes the selection between them, the result can be wrong.
 ## Calls that block
 
 Some calls wait for a person at Poser. PoserPython has no way to answer or
-prevent these dialogs.
+prevent these dialogs. Unlike the "Save scene?" dialog in
+[Documents](documents.md#the-save-scene-dialog), the hand dialog didn't
+stop the bridge: other requests were answered and no client dropped. The
+other two dialogs weren't tested.
 
 | Call | When | What Poser shows |
 |---|---|---|

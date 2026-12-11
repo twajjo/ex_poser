@@ -156,8 +156,15 @@ come back as numpy arrays, which arrive as `{:ndarray, dtype, shape, binary}`.
 
 **Long calls block everything.** While Poser renders, the main thread is
 busy: the bridge, every other call and Poser's own UI wait until it finishes.
-A modal dialog (missing texture, overwrite prompt) stalls the queue until
-someone clicks it.
+
+**Dialogs differ.** What a dialog on the Poser screen does to the bridge
+depends on the kind:
+
+| Dialog | What the bridge does while it is up |
+|---|---|
+| "Save scene?" (`ExPoser.Document.open/2` and `close/1` without `discard: true`) | Stops. No request is answered, and after 15 s every client drops and reconnects. See [Documents](documents.md#the-save-scene-dialog). |
+| A library dialog (hand, material collection, smart prop) | The call waits for an answer. During the hand dialog other requests were answered and no client dropped; the other two weren't tested. See [Library content](library.md#calls-that-block). |
+| Poser's search for a missing library file | No request is answered while the search runs, about 10 minutes in our test. See [Library content](library.md#calls-that-block). |
 
 ```elixir
 # Renders need a long or :infinity timeout; the default is 120 000 ms

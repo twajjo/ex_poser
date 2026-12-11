@@ -9,7 +9,9 @@ defmodule ExPoser.Document do
   If the scene has unsaved changes, `open/2` and `close/1` without
   `discard: true` make Poser show a "Save scene?" dialog. While it is up,
   the bridge can't answer anything; after 15 seconds every client drops
-  and reconnects. Nothing here can tell that a dialog is showing.
+  and reconnects. Nothing here can tell that a dialog is showing. Not
+  every dialog stops the bridge: [Limitations](limitations.md) compares
+  the kinds.
 
   For unattended use, pass `discard: true`. `close(discard: true)` drops
   the changes (`CloseDocument(1)`). `open(path, discard: true)` closes the
