@@ -19,7 +19,7 @@ defmodule ExPoser.Light do
 
   @type t :: %__MODULE__{actor: ExPoser.Actor.t()}
 
-  alias ExPoser.{Actor, Batch, Error, Parameter, Ref, Scene}
+  alias ExPoser.{Actor, Batch, Error, Ref, Scene}
   alias ExPoser.Light.{Props, Rig, Snapshot}
 
   @doc group: "Snapshots"
@@ -92,7 +92,7 @@ defmodule ExPoser.Light do
       raise ArgumentError, "mode must be :merge or :replace, got #{inspect(mode)}"
     end
 
-    {frame, run} = split(opts)
+    {frame, run} = Props.split(opts)
     Enum.each(snapshots, &Rig.check_snapshot!/1)
     if mode == :merge, do: Rig.check_unique!(snapshots)
 
@@ -223,12 +223,6 @@ defmodule ExPoser.Light do
   @spec delete!(t(), keyword()) :: :ok
   def delete!(%__MODULE__{} = light, opts \\ []), do: light |> delete(opts) |> Ref.unwrap!()
 
-  @doc false
-  # A dial of `actor`, named by its internal name. Shared with cameras.
-  @spec dial(Actor.t(), String.t()) :: Parameter.t()
-  def dial(%Actor{} = actor, internal) when is_binary(internal),
-    do: %Parameter{actor: actor, internal: internal, name: internal}
-
   @doc group: "Properties"
   @doc """
   Reads one value or several. A string names a dial (by internal name), an
@@ -256,7 +250,7 @@ defmodule ExPoser.Light do
 
   def get(%__MODULE__{} = light, keys, opts) when is_list(keys) do
     Enum.each(keys, &Props.check_key!/1)
-    run_get(light, keys, opts)
+    Props.run_get(light, keys, opts)
   end
 
   def get(%__MODULE__{} = light, key, opts) do
@@ -299,7 +293,8 @@ defmodule ExPoser.Light do
       #=> {:ok, :ok}
   """
   @spec point_at(t(), Ref.ref() | nil, keyword()) :: {:ok, :ok} | {:error, Error.t()}
-  def point_at(%__MODULE__{} = light, target, opts \\ []), do: run_point_at(light, target, opts)
+  def point_at(%__MODULE__{} = light, target, opts \\ []),
+    do: Props.run_point_at(light, target, opts)
 
   @doc group: "Aiming"
   @doc """
@@ -318,47 +313,6 @@ defmodule ExPoser.Light do
   # The property table, for tests: atom => {getter, setter}.
   @spec props() :: %{atom() => {String.t(), String.t()}}
   def props, do: Props.table()
-
-  @doc false
-  # Reads `keys` (strings are dials; atoms are checked by the caller) of an
-  # owner with an `actor` field, a light or a camera.
-  @spec run_get(struct(), [term()], keyword()) :: {:ok, map()} | {:error, Error.t()}
-  def run_get(owner, keys, opts) do
-    {frame, run} = split(opts)
-
-    with {:ok, colors} <- Props.color_dials(owner, keys, run) do
-      batch = Enum.reduce(keys, Batch.new(), &Props.add_get(&2, owner, &1, colors, frame))
-
-      with {:ok, results} <- Batch.run(batch, run) do
-        {:ok, keys |> Props.decode_all(results) |> Map.new()}
-      end
-    end
-  end
-
-  @doc false
-  # Aims a light or camera at a ref struct, or clears the target with nil.
-  @spec run_point_at(struct(), term(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
-  def run_point_at(owner, target, opts) do
-    unless is_nil(target) or Ref.ref?(target) do
-      raise ArgumentError, "point_at target must be a ref struct or nil, got #{inspect(target)}"
-    end
-
-    opts = Keyword.validate!(opts, [:server, :timeout])
-    batch = Batch.call(Batch.new(), owner, "PointAt", [target])
-    with {:ok, _} <- Batch.run(batch, opts), do: {:ok, :ok}
-  end
-
-  @doc false
-  # Sets `{key, value}` pairs, already checked and encoded, in order.
-  @spec run_set(struct(), [{term(), term()}], keyword()) :: {:ok, :ok} | {:error, Error.t()}
-  def run_set(owner, pairs, opts) do
-    {frame, run} = split(opts)
-
-    with {:ok, colors} <- Props.color_dials(owner, Enum.map(pairs, &elem(&1, 0)), run) do
-      batch = Enum.reduce(pairs, Batch.new(), &Props.add_set(&2, owner, &1, colors, frame))
-      with {:ok, _} <- Batch.run(batch, run), do: {:ok, :ok}
-    end
-  end
 
   @doc group: "Properties"
   @doc """
@@ -404,7 +358,7 @@ defmodule ExPoser.Light do
       |> Enum.map(fn {key, value} -> {key, Props.encode!(key, value)} end)
       |> Enum.sort_by(fn {key, _value} -> key != :type end)
 
-    run_set(light, pairs, opts)
+    Props.run_set(light, pairs, opts)
   end
 
   def set(%__MODULE__{} = light, key, value) when not is_map(key) and not is_list(value),
@@ -485,7 +439,7 @@ defmodule ExPoser.Light do
   """
   @spec snapshot(t(), keyword()) :: {:ok, Snapshot.t()} | {:error, Error.t()}
   def snapshot(%__MODULE__{} = light, opts \\ []) do
-    {frame, run} = split(opts)
+    {frame, run} = Props.split(opts)
 
     with {:ok, [snapshot]} <- Rig.read_snapshots([light], frame, run), do: {:ok, snapshot}
   end
@@ -521,7 +475,7 @@ defmodule ExPoser.Light do
   """
   @spec snapshot_all(keyword()) :: {:ok, [Snapshot.t()]} | {:error, Error.t()}
   def snapshot_all(opts \\ []) do
-    {frame, run} = split(opts)
+    {frame, run} = Props.split(opts)
 
     with {:ok, lights} <- Scene.lights(run), do: Rig.read_snapshots(lights, frame, run)
   end
@@ -541,11 +495,6 @@ defmodule ExPoser.Light do
 
   defp set_unless_empty(_light, rest, _opts) when map_size(rest) == 0, do: {:ok, :ok}
   defp set_unless_empty(light, rest, opts), do: set(light, rest, opts)
-
-  defp split(opts) do
-    opts = Keyword.validate!(opts, [:frame, :mode, :server, :timeout])
-    {Batch.check_frame!(opts[:frame]), Keyword.take(opts, [:server, :timeout])}
-  end
 
   defimpl Inspect do
     def inspect(%{actor: %{name: name}}, _opts), do: "#ExPoser.Light<#{name}>"

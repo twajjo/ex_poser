@@ -19,8 +19,9 @@ defmodule ExPoser.Camera do
 
   @type t :: %__MODULE__{actor: ExPoser.Actor.t()}
 
-  alias ExPoser.{Actor, Batch, Error, Light, Ref, Scene}
+  alias ExPoser.{Actor, Batch, Error, Ref, Scene}
   alias ExPoser.Camera.Snapshot
+  alias ExPoser.Light.Props
 
   @doc group: "Snapshots"
   @doc """
@@ -100,7 +101,7 @@ defmodule ExPoser.Camera do
 
   def get(%__MODULE__{} = camera, names, opts) when is_list(names) do
     Enum.each(names, &check_key!/1)
-    Light.run_get(camera, names, opts)
+    Props.run_get(camera, names, opts)
   end
 
   def get(%__MODULE__{} = camera, name, opts) do
@@ -141,7 +142,7 @@ defmodule ExPoser.Camera do
   """
   @spec point_at(t(), Ref.ref() | nil, keyword()) :: {:ok, :ok} | {:error, Error.t()}
   def point_at(%__MODULE__{} = camera, target, opts \\ []),
-    do: Light.run_point_at(camera, target, opts)
+    do: Props.run_point_at(camera, target, opts)
 
   @doc group: "Aiming"
   @doc """
@@ -187,7 +188,7 @@ defmodule ExPoser.Camera do
   def set(%__MODULE__{} = camera, attrs, opts) when is_map(attrs) and is_list(opts) do
     pairs = Map.to_list(attrs)
     Enum.each(pairs, fn {key, _value} -> check_key!(key) end)
-    Light.run_set(camera, pairs, opts)
+    Props.run_set(camera, pairs, opts)
   end
 
   def set(%__MODULE__{} = camera, key, value) when not is_map(key) and not is_list(value),
@@ -370,7 +371,7 @@ defmodule ExPoser.Camera do
       dials = Enum.filter(Enum.sort(snapshot.dials), fn {dial, _value} -> dial in present end)
 
       Enum.reduce(dials, acc, fn {dial, value}, b ->
-        Batch.set(b, Light.dial(camera.actor, dial), value, frame: frame)
+        Batch.set(b, Props.dial(camera.actor, dial), value, frame: frame)
       end)
     end)
   end
@@ -384,7 +385,7 @@ defmodule ExPoser.Camera do
 
       batch =
         Enum.reduce(pairs, Batch.new(), fn {camera, keys}, acc ->
-          Enum.reduce(keys, acc, &Batch.get(&2, Light.dial(camera.actor, &1), frame: frame))
+          Enum.reduce(keys, acc, &Batch.get(&2, Props.dial(camera.actor, &1), frame: frame))
         end)
 
       with {:ok, results} <- Batch.run(batch, run) do
