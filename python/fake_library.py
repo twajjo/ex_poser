@@ -148,6 +148,9 @@ class SceneLibrary(object):
 
     def SelectFigure(self, figure):
         self._current_figure = figure
+        # A guess: Poser's rule for the current actor here is unsettled.
+        # Probes 8, 9 and 11 saw the current actor stay on a prop
+        # (SkullcapFem) after SelectFigure; see Selection's moduledoc.
         actors = figure.Actors()
         if self._current_actor not in actors:
             self._current_actor = actors[0] if actors else None
