@@ -46,7 +46,7 @@ defmodule ExPoser.Library.Load do
   """
 
   alias ExPoser.{Actor, Batch, Error, Figure, Material, Ref}
-  alias ExPoser.Scene.Build
+  alias ExPoser.Scene.{Build, NewItem}
 
   @doc """
   Loads a camera file (Poser's `LoadLibraryCamera(path)`). It acts on the
@@ -60,7 +60,7 @@ defmodule ExPoser.Library.Load do
   """
   @spec camera(String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
   def camera(path, opts \\ []) do
-    check_path!(path)
+    NewItem.check_path!(path)
     opts = Keyword.validate!(opts, [:server, :timeout])
     run([{:scene, "LoadLibraryCamera", [path]}], opts)
   end
@@ -108,7 +108,7 @@ defmodule ExPoser.Library.Load do
   """
   @spec figure(String.t(), keyword()) :: {:ok, Figure.t()} | {:error, Error.t()}
   def figure(path, opts \\ []) do
-    check_path!(path)
+    NewItem.check_path!(path)
     opts = Keyword.validate!(opts, [:server, :timeout])
     new_item([], "LoadLibraryFigure", path, "CurrentFigure", &Build.figure/1, opts)
   end
@@ -137,7 +137,7 @@ defmodule ExPoser.Library.Load do
   def hair(figure, path, opts \\ [])
 
   def hair(%Figure{} = figure, path, opts) do
-    check_path!(path)
+    NewItem.check_path!(path)
     opts = Keyword.validate!(opts, [:server, :timeout])
 
     new_item(
@@ -203,7 +203,7 @@ defmodule ExPoser.Library.Load do
   """
   @spec light(String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
   def light(path, opts \\ []) do
-    check_path!(path)
+    NewItem.check_path!(path)
     opts = Keyword.validate!(opts, [:server, :timeout])
     run([{:scene, "LoadLibraryLight", [path]}], opts)
   end
@@ -233,7 +233,7 @@ defmodule ExPoser.Library.Load do
   def material_collection(actor, path, opts \\ [])
 
   def material_collection(%Actor{} = actor, path, opts) do
-    check_path!(path)
+    NewItem.check_path!(path)
     opts = Keyword.validate!(opts, [:server, :timeout])
     run([{actor, "LoadMaterialCollection", [path]}], opts)
   end
@@ -261,7 +261,7 @@ defmodule ExPoser.Library.Load do
   def material_set(material, path, opts \\ [])
 
   def material_set(%Material{} = material, path, opts) do
-    check_path!(path)
+    NewItem.check_path!(path)
     opts = Keyword.validate!(opts, [:server, :timeout])
     run([{material, "LoadMaterialSet", [path]}], opts)
   end
@@ -313,7 +313,7 @@ defmodule ExPoser.Library.Load do
   """
   @spec prop(String.t(), keyword()) :: {:ok, Actor.t()} | {:error, Error.t()}
   def prop(path, opts \\ []) do
-    check_path!(path)
+    NewItem.check_path!(path)
     opts = Keyword.validate!(opts, [:server, :timeout])
     new_item([], "LoadLibraryProp", path, "CurrentActor", &Build.actor/1, opts)
   end
@@ -321,12 +321,6 @@ defmodule ExPoser.Library.Load do
   @doc "Like `prop/2`, but returns the actor and raises `ExPoser.Error` on failure."
   @spec prop!(String.t(), keyword()) :: Actor.t()
   def prop!(path, opts \\ []), do: path |> prop(opts) |> Ref.unwrap!()
-
-  defp check_path!(path) do
-    unless is_binary(path) and String.valid?(path) do
-      raise ArgumentError, "path must be a UTF-8 string, got #{inspect(path)}"
-    end
-  end
 
   defp left_args!(nil), do: []
   defp left_args!(true), do: [1]
@@ -336,7 +330,7 @@ defmodule ExPoser.Library.Load do
     do: raise(ArgumentError, "left must be true or false, got #{inspect(other)}")
 
   defp load_on_figure(method, %Figure{} = figure, [path | _] = args, opts) do
-    check_path!(path)
+    NewItem.check_path!(path)
     opts = Keyword.validate!(opts, [:server, :timeout])
     run([{:scene, "SelectFigure", [figure]}, {:scene, method, args}], opts)
   end
@@ -346,31 +340,15 @@ defmodule ExPoser.Library.Load do
   end
 
   defp new_item(setup, load, path, current, build, opts) do
-    before = setup ++ [{:scene, current, []}]
-    load_calls = setup ++ [{:scene, load, [path]}, {:scene, current, []}]
-
-    with {:ok, old} <- read_current(before, ["InternalName"], opts),
-         {:ok, new} <- read_current(load_calls, ["InternalName", "Name"], opts) do
-      if new == nil or (old != nil and old["InternalName"] == new["InternalName"]) do
-        {:error, %Error{kind: :not_loaded, message: "nothing new was loaded from #{path}"}}
-      else
-        {:ok, build.(new)}
-      end
+    before = fn opts ->
+      run_batch(setup ++ [{:scene, current, []}], opts)
     end
-  end
 
-  defp read_current(calls, methods, opts) do
-    with {:ok, results} <- run_batch(calls, opts) do
-      read_handle(List.last(results), methods, opts)
+    load_step = fn opts ->
+      run_batch(setup ++ [{:scene, load, [path]}, {:scene, current, []}], opts)
     end
-  end
 
-  defp read_handle(nil, _methods, _opts), do: {:ok, nil}
-
-  defp read_handle(handle, methods, opts) do
-    rows = Ref.read_children([handle], methods, opts)
-    Ref.release_in(handle, opts)
-    with {:ok, [row]} <- rows, do: {:ok, row}
+    NewItem.read(before, load_step, path, build, opts)
   end
 
   defp run(calls, opts) do
