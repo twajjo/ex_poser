@@ -89,6 +89,7 @@ defmodule ExPoser.MixProject do
           ExPoser.Library,
           ExPoser.Library.Load,
           ExPoser.Library.Save,
+          ExPoser.ImExporter,
           ExPoser.Selection,
           ExPoser.Parameter,
           ExPoser.Batch
