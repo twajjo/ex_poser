@@ -49,16 +49,16 @@ defmodule ExPoser.ImExporterTest do
   end
 
   test "import_options and import_option_name", %{c: c} do
-    assert {:ok, %{0 => 1, 1 => 0, 4 => 0.0, 5 => 0.0, 6 => 0.0}} =
-             ImExporter.import_options("obj", server: c)
+    assert ImExporter.import_options("obj", server: c) ==
+             {:ok, %{0 => 1, 1 => 0, 4 => 0.0, 5 => 0.0, 6 => 0.0}}
 
     assert {:ok, "Place on floor"} = ImExporter.import_option_name("obj", 1, server: c)
     assert_no_handles(c)
   end
 
   test "plugin: is passed through", %{c: c} do
-    assert {:ok, %{0 => 1, 1 => 0, 4 => 0.0, 5 => 0.0, 6 => 0.0}} =
-             ImExporter.import_options("obj", plugin: "Wavefront OBJ", server: c)
+    assert ImExporter.import_options("obj", plugin: "Wavefront OBJ", server: c) ==
+             {:ok, %{0 => 1, 1 => 0, 4 => 0.0, 5 => 0.0, 6 => 0.0}}
 
     assert {:ok, "Place on floor"} =
              ImExporter.import_option_name("obj", 1, plugin: "Wavefront OBJ", server: c)
