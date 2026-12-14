@@ -6,6 +6,7 @@ defmodule ExPoser.Selection do
   Selecting an actor that is a body part also makes its figure current.
   Selecting a prop leaves the current figure alone. Which actor becomes
   current after selecting a figure is not settled.
+  `ExPoser.ImExporter.import/3` makes the imported prop the current actor.
   """
 
   alias ExPoser.{Actor, Batch, Error, Figure, Ref}
