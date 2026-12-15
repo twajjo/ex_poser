@@ -720,6 +720,16 @@ defmodule ExPoser.BatchTest do
       assert_no_handles(c)
     end
 
+    test "a :movie_maker ref resolves through the scene", %{c: c} do
+      b =
+        Batch.new()
+        |> Batch.call(:movie_maker, "SetOutputEndFrame", [1])
+        |> Batch.call(:movie_maker, "OutputEndFrame")
+
+      assert Batch.run(b, server: c) == {:ok, [nil, 1]}
+      assert_no_handles(c)
+    end
+
     test "options refs resolve through the scene", %{c: c} do
       b =
         Batch.new()
