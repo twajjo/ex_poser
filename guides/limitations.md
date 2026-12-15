@@ -165,6 +165,7 @@ depends on the kind:
 | "Save scene?" (`ExPoser.Document.open/2` and `close/1` without `discard: true`) | Stops. No request is answered, and after 15 s every client drops and reconnects. See [Documents](documents.md#the-save-scene-dialog). |
 | A library dialog (hand, material collection, smart prop) | The call waits for an answer. During the hand dialog other requests were answered and no client dropped; the other two weren't tested. See [Library content](library.md#calls-that-block). |
 | Poser's search for a missing library file | No request is answered while the search runs, about 10 minutes in our test. See [Library content](library.md#calls-that-block). |
+| The error dialog when `ExPoser.ImExporter.import/3` is given a file that doesn't exist | The call waits until someone presses OK. The connection didn't drop; whether other requests were answered wasn't tested. See [Import and export](import-export.md#calls-that-block). |
 
 ```elixir
 # Renders need a long or :infinity timeout; the default is 120 000 ms
