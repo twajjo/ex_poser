@@ -1,8 +1,8 @@
 defmodule ExPoser.Scene.NewItem do
   @moduledoc false
   # Reads what a load added to the scene: the current figure or actor before
-  # the load and again after it. Shared by `Library.Load` and, later, the
-  # importer.
+  # the load and again after it. Shared by `Library.Load` and
+  # `ImExporter`.
 
   alias ExPoser.{Error, Ref}
 

@@ -29,7 +29,9 @@ defmodule ExPoser.ImExporter do
   Every function takes `:server`, `:timeout` and `plugin:`, a plugin name.
   Poser needs a plugin only when several handle the format; the default `nil`
   (Python `None`) works when only one does. A bad argument or option raises
-  `ArgumentError` before any request.
+  `ArgumentError` before any request. The values in `options:` aren't
+  checked: one that can't be sent to Poser gives an error of kind
+  `:bad_request`.
   """
 
   alias ExPoser.{Actor, Client, Error, Ref}
@@ -51,7 +53,8 @@ defmodule ExPoser.ImExporter do
 
   The call blocks until the file is written. A scene with one figure took
   about 5 s on Poser 14. Pass `:timeout` if a large scene may need more than
-  the client's 120 s.
+  the client's 120 s. A `:timeout` error doesn't mean the export failed: it
+  may still finish, so look at the file before you try again.
 
   ## Examples
 
@@ -101,7 +104,7 @@ defmodule ExPoser.ImExporter do
   ## Examples
 
       ExPoser.ImExporter.export_options("obj")
-      #=> {:ok, %{21 => 100.0, 24 => 1}}
+      #=> {:ok, %{17 => 0, 18 => 0, 19 => 29, 21 => 100.0, ...}}
   """
   @spec export_options(String.t(), keyword()) ::
           {:ok, %{integer() => number()}} | {:error, Error.t()}
@@ -125,7 +128,9 @@ defmodule ExPoser.ImExporter do
   `import_options/2` returns; leave it out for Poser's defaults.
 
   The prop is named after the file. An OBJ exported from a whole scene comes
-  back as one prop, figures included.
+  back as one prop, figures included. Only the current actor is returned, so
+  if a file adds several, you get one of them; a file with several separate
+  objects hasn't been tested.
 
   For OBJ, the options decide where the prop lands. Centered (key 0) was on
   by default and centres the prop on the origin, so half of it can be below
@@ -136,6 +141,9 @@ defmodule ExPoser.ImExporter do
   shows an error dialog** and the call waits until someone presses OK, then
   returns an error of kind `:python`. A `:timeout` stops the waiting but
   doesn't close the dialog.
+
+  A `:timeout` error doesn't mean the import failed: it may still finish.
+  Look at the scene before you try again, or you can get the prop twice.
 
   Always call it qualified, as `ExPoser.ImExporter.import/2,3`: an
   unqualified `import(format, path)` is Elixir's own `import` special form,
@@ -207,7 +215,7 @@ defmodule ExPoser.ImExporter do
   ## Examples
 
       ExPoser.ImExporter.import_options("obj")
-      #=> {:ok, %{0 => 1, 1 => 0, 4 => 0.0, 5 => 0.0, 6 => 0.0}}
+      #=> {:ok, %{0 => 1, 1 => 0, 2 => 100.0, 3 => 1, ...}}
   """
   @spec import_options(String.t(), keyword()) ::
           {:ok, %{integer() => number()}} | {:error, Error.t()}

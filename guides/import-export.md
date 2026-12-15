@@ -38,7 +38,9 @@ figure. It is named after the file, and it becomes the current actor. The
 current figure stays the same.
 
 An OBJ exported from a whole scene comes back as one prop. A figure in it is
-no longer posable.
+no longer posable. `import/3` returns only the current actor, so if a file adds
+several, you get one of them. A file with several separate objects hasn't been
+tested.
 
 Always write the module name (`ImExporter.import`). A bare
 `import(format, path)` is Elixir's own `import`.
@@ -121,6 +123,10 @@ changes the selection between them, the result can be wrong.
 Both calls block until Poser has finished. On Poser 14, with one figure in the
 scene, an export took about 5 s and an import between 1 and 4 s. Pass
 `:timeout` if a large scene may need more than the client's 120 s.
+
+A `:timeout` error means that ExPoser stopped waiting. It doesn't cancel the
+call, which may still finish. Look at the scene or the file before you try
+again: importing a file twice can give you two props.
 
 **Importing a file that doesn't exist shows an error dialog in Poser.** The
 call waits until someone presses OK, then returns an error:
