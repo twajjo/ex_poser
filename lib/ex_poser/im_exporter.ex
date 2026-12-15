@@ -1,14 +1,35 @@
 defmodule ExPoser.ImExporter do
   @moduledoc """
-  Poser's importer and exporter for geometry files such as OBJ. This
-  module imports and exports a file, reads the default options of a format
-  and the readable names of its option keys. Each function wraps one
-  PoserPython `ImExporter` call, named in its doc. Options for every
-  function: `:server`, `:timeout` and `plugin:`, a plugin name. Poser needs
-  one only when several plugins handle the format; the default `nil`
-  (Python `None`) works when only one does. `import/3` and `export/3` also
-  take `options:`, a map from integer option key to value. A bad argument or
-  option raises `ArgumentError` before any request.
+  Poser's importer and exporter for geometry files such as OBJ. Each
+  function wraps one PoserPython `ImExporter` call, named in its doc.
+
+  The first argument is the format, given as a file suffix such as `"obj"`.
+  Poser rejects a suffix it doesn't know with an `ExPoser.Error` of kind
+  `:python`. Paths are on Poser's machine.
+
+  ## Format options
+
+  Poser identifies a format's options by integer keys. `import_options/2` and
+  `export_options/2` read the keys and their values, and
+  `import_option_name/3` and `export_option_name/3` give a key's readable
+  name. Pass the ones you want to change to `import/3` or `export/3` as
+  `options:`. This import puts the prop on the floor:
+
+      ExPoser.ImExporter.import_option_name("obj", 1)
+      #=> {:ok, "Place on floor"}
+
+      ExPoser.ImExporter.import("obj", "C:\\\\Props\\\\chair.obj", options: %{1 => 1})
+      #=> {:ok, %ExPoser.Actor{figure: nil, name: "chair", ...}}
+
+  Call `import` with its module name, as here. A bare `import(format, path)`
+  is Elixir's own `import`.
+
+  ## Function options
+
+  Every function takes `:server`, `:timeout` and `plugin:`, a plugin name.
+  Poser needs a plugin only when several handle the format; the default `nil`
+  (Python `None`) works when only one does. A bad argument or option raises
+  `ArgumentError` before any request.
   """
 
   alias ExPoser.{Actor, Client, Error, Ref}
@@ -23,6 +44,14 @@ defmodule ExPoser.ImExporter do
   selection callback isn't supported. `options:` is a map from integer
   option key to value, as `export_options/2` returns; leave it out for
   Poser's defaults.
+
+  An OBJ export also writes a `.mtl` file with the same base name beside the
+  `.obj`. Exporting over an existing file, or into a folder that doesn't
+  exist, hasn't been tested.
+
+  The call blocks until the file is written. A scene with one figure took
+  about 5 s on Poser 14. Pass `:timeout` if a large scene may need more than
+  the client's 120 s.
 
   ## Examples
 
@@ -95,6 +124,19 @@ defmodule ExPoser.ImExporter do
   `options:` is a map from integer option key to value, as
   `import_options/2` returns; leave it out for Poser's defaults.
 
+  The prop is named after the file. An OBJ exported from a whole scene comes
+  back as one prop, figures included.
+
+  For OBJ, the options decide where the prop lands. Centered (key 0) was on
+  by default and centres the prop on the origin, so half of it can be below
+  the floor. Place on floor (key 1) was off; set it to 1 to stand the prop on
+  the floor.
+
+  The call blocks until the import ends. **If the file doesn't exist, Poser
+  shows an error dialog** and the call waits until someone presses OK, then
+  returns an error of kind `:python`. A `:timeout` stops the waiting but
+  doesn't close the dialog.
+
   Always call it qualified, as `ExPoser.ImExporter.import/2,3`: an
   unqualified `import(format, path)` is Elixir's own `import` special form,
   so it never reaches this function.
@@ -158,6 +200,9 @@ defmodule ExPoser.ImExporter do
   Reads the default import options of a format (Poser's
   `ImExporter.ImportOptions(suffix, plugin)`) as a map from integer option
   key to value. Use `import_option_name/3` for the readable name of a key.
+
+  The values aren't always the same: one OBJ option read 1 in one run and 0
+  in another. Pass the options you depend on yourself.
 
   ## Examples
 
