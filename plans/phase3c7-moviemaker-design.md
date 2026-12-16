@@ -46,7 +46,9 @@ Left out: `OutputRes` (it follows the scene's size, so use `ExPoser.Render`) and
 
 The stills are correct. The scene's current camera is the Aux camera, which the user has rotated +90 degrees on Z, so a standing figure fills the landscape frame, and turns the image afterwards (user, 2026-12-15).
 
-Decision (user, 2026-12-15): no rotate option in `render_images`. The guide gives two recipes for an upright movie: rotate while joining with ffmpeg (`transpose=2`), or set the current camera's roll to 0 (whichever camera that is; here the Aux camera) and a portrait output size before rendering, then restore them.
+Decision (user, 2026-12-15): rendering stills and making a movie are always separate steps, never one step in the API, so that any image transformation can go in between. ExPoser doesn't rotate stills or report the camera's roll. The guide tells the reader to inspect the camera over the whole range first, since it may be rolled or move, and shows how to rotate the stills with ffmpeg.
+
+A recipe that set the camera's roll to 0 was tried (probe 6) and rejected: it lost the framing the camera was rolled for, and the figure was clipped.
 
 ## PR order
 

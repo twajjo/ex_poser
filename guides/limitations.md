@@ -166,6 +166,7 @@ depends on the kind:
 | A library dialog (hand, material collection, smart prop) | The call waits for an answer. During the hand dialog other requests were answered and no client dropped; the other two weren't tested. See [Library content](library.md#calls-that-block). |
 | Poser's search for a missing library file | No request is answered while the search runs, about 10 minutes in our test. See [Library content](library.md#calls-that-block). |
 | The error dialog when `ExPoser.ImExporter.import/3` is given a file that doesn't exist | The call waits until someone presses OK. The connection didn't drop; whether other requests were answered wasn't tested. See [Import and export](import-export.md#calls-that-block). |
+| "That does not appear to be a valid movie frame" (`ExPoser.MovieMaker.render_images/2` with `:auto_make_movie` on, or `MakeMovie`) | The call waits until someone presses OK. In one test the client dropped after about 20 s; in two others, OK was pressed sooner and it didn't. See [Numbered stills](rendering.md#numbered-stills). |
 
 ```elixir
 # Renders need a long or :infinity timeout; the default is 120 000 ms

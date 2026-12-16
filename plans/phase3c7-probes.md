@@ -118,3 +118,12 @@ Auto delete frames and auto play movie off, frames 0-1.
 
 ## The sideways stills: explained, 2026-12-15
 The scene's current camera is the Aux camera, rotated +90 degrees on Z by the user on purpose, to fit a standing figure's full height in a landscape frame. `RenderImages` output is correct.
+
+## Probe 6: an upright still by setting the camera's roll to 0, 2026-12-15
+Current camera: Aux, its `roll` dial (labelled zOrbit) at 90.0. Roll set to 0 at frame 0, size 240x320, one frame.
+- The render worked and everything was restored, but most of the figure was out of frame. Rejected by the user: the roll is the intended framing.
+
+## Rotating stills with ffmpeg (no Poser), 2026-12-15
+On copies of two 640x480 stills, ffmpeg 6.1.1.
+- `transpose=2` gave upright 480x640 PNGs with the whole figure in frame, alpha kept.
+- Joined to an MP4 (libx264, yuv420p), the transparent background came out black.
