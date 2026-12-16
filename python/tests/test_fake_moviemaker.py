@@ -1,3 +1,6 @@
+import os
+import shutil
+import tempfile
 import unittest
 
 import fake_poser
@@ -52,6 +55,16 @@ class FakeMovieMakerTest(unittest.TestCase):
         self.mm.SetOutputResScale(0.5)
         self.assertEqual(self.mm.FakeOutputResScale(), 0.5)
 
+    def test_render_images_writes_frames_numbered_from_1(self):
+        # Probe 2: API frames 0 and 1 became _0001 and _0002.
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        self.mm.SetOutputEndFrame(1)
+        path = os.path.join(folder, "shot_0000.png")
+        self.assertEqual(self.mm.RenderImages(path), 1)
+        self.assertEqual(sorted(os.listdir(folder)), ["shot_0001.png", "shot_0002.png"])
+        self.assertEqual(self.mm.FakeLastRenderImages(), (path,))
+
     def test_settings_stay_with_the_scene(self):
         self.mm.SetOutputEndFrame(1)
         self.assertEqual(self.scene.MovieMaker().OutputEndFrame(), 1)
@@ -59,7 +72,8 @@ class FakeMovieMakerTest(unittest.TestCase):
     def test_type_errors(self):
         for call in (lambda: self.mm.SetMovieFormat("0"), lambda: self.mm.SetOutputEndFrame(1.5),
                      lambda: self.mm.SetFrameOptions(24, "2"), lambda: self.mm.SetMotionBlur(1, "x"),
-                     lambda: self.mm.SetOutputResScale("1")):
+                     lambda: self.mm.SetOutputResScale("1"), lambda: self.mm.RenderImages(1),
+                     lambda: self.mm.RenderImages("a_0000.jpg", "high")):
             self.assertRaises(TypeError, call)
 
 
