@@ -12,6 +12,7 @@ import fake_documents
 import fake_imexport
 import fake_library
 import fake_materials
+import fake_moviemaker
 import fake_options
 import fake_render
 
@@ -407,7 +408,7 @@ class FigureType(fake_materials.MaterialHolder):
 
 
 class SceneType(fake_render.RenderSettings, fake_documents.Document, fake_imexport.SceneImExport,
-                fake_library.SceneLibrary):
+                fake_library.SceneLibrary, fake_moviemaker.SceneMovieMaker):
     def __init__(self, document_path=None):
         self._document_path = document_path
         self._frame = 0
@@ -435,6 +436,7 @@ class SceneType(fake_render.RenderSettings, fake_documents.Document, fake_imexpo
         for a in self._actors:
             a._scene = self
         self._init_library()
+        self._init_movie_maker()
 
     def Frame(self):
         return self._frame
