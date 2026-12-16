@@ -117,6 +117,15 @@ ExPoser.Actor.set(body, %{"xrot" => 5.0, "yrot" => 20.0, "zrot" => 0.0})
 The map form sends one batch for all its dials. Dials on several actors, or
 at several frames, go in a `ExPoser.Batch`; see [Batching](batching.md).
 
+Poser stores a new dial value at once, but its window keeps showing the old
+pose until it redraws. Call `ExPoser.Scene.draw/1` when you want to see the
+result, once after all your sets rather than after each one:
+
+```elixir
+ExPoser.Scene.draw()
+#=> {:ok, nil}
+```
+
 Every set is keyed by Poser at the frame it happens at. Read
 [Frames and keyframes](frames-and-keyframes.md) before writing poses into an
 animation.
