@@ -87,6 +87,7 @@ defmodule ExPoser.MixProject do
           ExPoser.Render,
           ExPoser.FireFly,
           ExPoser.SuperFly,
+          ExPoser.MovieMaker,
           ExPoser.Document,
           ExPoser.Library,
           ExPoser.Library.Load,

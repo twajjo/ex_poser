@@ -1,8 +1,8 @@
 defmodule ExPoser.Settings do
   @moduledoc false
-  # The shared, table-driven core behind ExPoser.Render, ExPoser.FireFly and
-  # ExPoser.SuperFly: key lookup, value checks, encoding, batching and decoding
-  # of getter/setter pairs on one target ref. A table is %{target: ref, label:
+  # The shared, table-driven core behind ExPoser.Render, ExPoser.FireFly,
+  # ExPoser.SuperFly and ExPoser.MovieMaker: key lookup, value checks, encoding,
+  # batching and decoding of getter/setter pairs on one target ref. A table is %{target: ref, label:
   # name, props: %{key => {getter, setter, kind}}}. Keys and values are checked
   # before any request, `set` sends its keys in sorted order, and `settings`
   # leaves out nil values. A key whose getter is nil is set-only (Poser can't
@@ -17,6 +17,7 @@ defmodule ExPoser.Settings do
           | :int_or_string
           | :color
           | :pair
+          | :flag_and_float
           | :resolution
           | {:enum, atom()}
   @type table :: %{
@@ -79,9 +80,14 @@ defmodule ExPoser.Settings do
 
   defp decode(table, key, value) do
     case {elem(Map.fetch!(table.props, key), 2), value} do
-      {{:enum, group}, code} -> group |> enum_atoms() |> Map.get(code, code)
-      {kind, list} when kind in [:color, :pair] and is_list(list) -> List.to_tuple(list)
-      _ -> value
+      {{:enum, group}, code} ->
+        group |> enum_atoms() |> Map.get(code, code)
+
+      {kind, list} when kind in [:color, :pair, :flag_and_float] and is_list(list) ->
+        List.to_tuple(list)
+
+      _ ->
+        value
     end
   end
 
@@ -95,6 +101,9 @@ defmodule ExPoser.Settings do
       do: [apply(Const, group, [value])],
       else: raise_bad!(kind, key, value)
   end
+
+  defp encode!(:flag_and_float, _key, {on, n}) when is_integer(on) and is_number(n),
+    do: [on, n * 1.0]
 
   defp encode!(:float, _key, value) when is_number(value), do: [value * 1.0]
 
@@ -142,6 +151,7 @@ defmodule ExPoser.Settings do
 
   defp kind_label(:color), do: "{r, g, b} tuple of numbers"
   defp kind_label({:enum, group}), do: "Const.#{group} atom or integer code"
+  defp kind_label(:flag_and_float), do: "{on, amount} tuple, an integer and a number"
   defp kind_label(:float), do: "number"
   defp kind_label(:int), do: "integer"
   defp kind_label(:int_or_string), do: "integer or string"
