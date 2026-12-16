@@ -5,6 +5,8 @@ MovieMaker() returns, so the handle table sees the same class name as inside
 Poser. Defaults and behaviour follow the 3c-7 probes.
 """
 
+import re
+
 FORMATS = [
     "MP4 (H.264-AAC)", "iPhone Movie (480x320)", "iPhone 4 Movie (960x640)",
     "iPhone 5 Movie (1136x640)", "iPad Movie (1024x768)", "iPad HD Movie (1280x1024)",
@@ -23,6 +25,7 @@ class MovieMakerType(object):
         self._auto_play_movie = 1
         self._end_frame = 29
         self._format = 0
+        self._fake_last_render_images = None
         self._frame_options = (30, 1)
         self._motion_blur = (0, 0.5)
         self._renderer = 0
@@ -31,6 +34,10 @@ class MovieMakerType(object):
 
     def Antialias(self):
         return self._antialias
+
+    def FakeLastRenderImages(self):
+        """Fake only: the arguments the caller gave the last RenderImages, or None."""
+        return self._fake_last_render_images
 
     def FakeOutputResScale(self):
         """Fake only: the value SetOutputResScale stored, which Poser can't read back."""
@@ -68,6 +75,23 @@ class MovieMakerType(object):
 
     def OutputStartFrame(self):
         return self._start_frame
+
+    def RenderImages(self, path, compression=None):
+        """Write one small file per frame, numbered from 1 as Poser does (probe 2).
+
+        The fake ignores the frame increment and the auto settings.
+        """
+        if not isinstance(path, str):
+            raise TypeError("RenderImages takes a path string, got %r" % (path,))
+        given = (path,)
+        if compression is not None:
+            given += (_int("RenderImages", compression),)
+        base, suffix = re.match(r"(.+)_[0-9]+(\.[a-z]+)$", path).groups()
+        for frame in range(self._start_frame, self._end_frame + 1):
+            with open("%s_%04d%s" % (base, frame + 1, suffix), "w") as f:
+                f.write("fake frame")
+        self._fake_last_render_images = given
+        return 1
 
     def SetAntialias(self, on=1):
         self._antialias = _int("SetAntialias", on)

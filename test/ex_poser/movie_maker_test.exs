@@ -3,7 +3,7 @@ defmodule ExPoser.MovieMakerTest do
 
   import PoserTest.ClientCase
 
-  alias ExPoser.{Client, MovieMaker}
+  alias ExPoser.{Batch, Client, MovieMaker}
 
   doctest ExPoser.MovieMaker
 
@@ -81,6 +81,54 @@ defmodule ExPoser.MovieMakerTest do
     end
   end
 
+  @tag :tmp_dir
+  test "render_images changes no settings", %{c: c, tmp_dir: dir} do
+    MovieMaker.set!(:output_end_frame, 0, server: c)
+    before = MovieMaker.settings!(server: c)
+    assert MovieMaker.render_images!(Path.join(dir, "shot_0000.png"), server: c) == :ok
+    assert MovieMaker.settings!(server: c) == before
+    assert_no_handles(c)
+  end
+
+  test "render_images checks its arguments before any request", %{c: c} do
+    before = Client.request_count(server: c)
+
+    for {path, opts} <- [
+          {~c"shot_0000.png", []},
+          {"shot_0000.jpg", [compression: "high"]},
+          {"shot_0000.png", [timeout: :soon]},
+          {"shot_0000.png", [rotate: 90]}
+        ] do
+      assert_raise ArgumentError, fn ->
+        MovieMaker.render_images(path, [server: c] ++ opts)
+      end
+    end
+
+    assert Client.request_count(server: c) == before
+  end
+
+  @tag :tmp_dir
+  test "render_images sends :compression only when given", %{c: c, tmp_dir: dir} do
+    MovieMaker.set!(:output_end_frame, 0, server: c)
+    path = Path.join(dir, "shot_0000.jpg")
+
+    assert MovieMaker.render_images(path, server: c) == {:ok, :ok}
+    assert last_render_images(c) == {path}
+    assert MovieMaker.render_images(path, compression: 90, server: c) == {:ok, :ok}
+    assert last_render_images(c) == {path, 90}
+    assert_no_handles(c)
+  end
+
+  @tag :tmp_dir
+  test "render_images writes the frame range as numbered stills", %{c: c, tmp_dir: dir} do
+    MovieMaker.set!(%{output_start_frame: 2, output_end_frame: 4}, server: c)
+    path = Path.join(dir, "shot_0000.png")
+
+    assert MovieMaker.render_images(path, timeout: :infinity, server: c) == {:ok, :ok}
+    assert Enum.sort(File.ls!(dir)) == ["shot_0003.png", "shot_0004.png", "shot_0005.png"]
+    assert_no_handles(c)
+  end
+
   test "set round-trips each kind", %{c: c} do
     attrs = %{movie_format: 8, frame_options: {24, 2}, motion_blur: {1, 1}}
     assert MovieMaker.set(attrs, server: c) == {:ok, :ok}
@@ -100,4 +148,11 @@ defmodule ExPoser.MovieMakerTest do
   end
 
   defp assert_no_handles(c), do: assert({:ok, %{"handles" => 0}} = Client.stats(server: c))
+
+  defp last_render_images(c) do
+    [args] =
+      Batch.new() |> Batch.call(:movie_maker, "FakeLastRenderImages") |> Batch.run!(server: c)
+
+    args
+  end
 end

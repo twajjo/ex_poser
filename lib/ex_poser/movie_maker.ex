@@ -1,8 +1,14 @@
 defmodule ExPoser.MovieMaker do
   @moduledoc """
-  The scene's movie settings, on Poser's `MovieMakerType`: the frame range,
+  The scene's movie settings, and rendering a range of frames to numbered
+  stills, on Poser's `MovieMakerType`. The settings are the frame range,
   frame rate, movie format and renderer, antialiasing, motion blur, and what
   Poser does after it renders the frames.
+
+  `render_images/2` writes the stills. ExPoser can't join them into a movie:
+  in Poser 14, `MakeMovie` and `:auto_make_movie` only opened an error dialog
+  when they were tried from Python. Use Encode Existing Images in Poser's
+  Make Movie window, or a tool such as ffmpeg.
 
   There is no struct and no handle. Each setting is an atom key from
   `props/0`, read with `get/2` and set with `set/1`, `set/2` or `set/3`.
@@ -36,6 +42,10 @@ defmodule ExPoser.MovieMaker do
   """
 
   alias ExPoser.{Batch, Error, Ref, Settings}
+  alias ExPoser.Render.Files
+  alias ExPoser.Scene.NewItem
+
+  @render_timeout 1_800_000
 
   # key => {getter, setter, kind}
   @props %{
@@ -131,6 +141,66 @@ defmodule ExPoser.MovieMaker do
   """
   @spec props() :: [atom()]
   def props, do: Settings.props(@table)
+
+  @doc group: "Rendering"
+  @doc """
+  Renders the frames from `:output_start_frame` to `:output_end_frame` and
+  writes each as a still image (Poser's `RenderImages`).
+
+  `path` is a full path on Poser's machine, ending in a name like
+  `shot_0000.png`. Its suffix picks the format: `png`, `jpg`, `tif`, `bmp`,
+  `tga` or `psd`. The files are numbered as in Poser's window, from 1, so
+  frames 0 and 1 become `shot_0001.png` and `shot_0002.png`.
+
+  > #### Turn `:auto_make_movie` off first {: .warning}
+  >
+  > With `:auto_make_movie` on, Poser 14 wrote the stills and then opened an
+  > error dialog. The call waits until someone presses OK, so an unattended
+  > run stops there. `render_images/2` doesn't change the setting for you.
+
+  The call waits for every frame, and other requests wait with it. The
+  stills have the scene's size (`:output_res` in `ExPoser.Render`). Poser's
+  current frame may be different afterwards.
+
+  `{:ok, :ok}` means that Poser finished without raising an error. The
+  files aren't listed or checked.
+
+  Options: `:compression`, `:server`, and `:timeout` for the whole range
+  (default 30 minutes, `:infinity` allowed). `:compression` is an integer
+  for `jpg`, from 10 (smallest) to 100 (best quality). A bad path or option
+  raises `ArgumentError` before any request.
+
+  ## Examples
+
+      ExPoser.MovieMaker.set!(%{output_start_frame: 0, output_end_frame: 9, auto_make_movie: 0})
+      ExPoser.MovieMaker.render_images("C:\\\\renders\\\\shot_0000.png")
+      #=> {:ok, :ok}
+  """
+  @spec render_images(String.t(), keyword()) :: {:ok, :ok} | {:error, Error.t()}
+  def render_images(path, opts \\ []) do
+    opts = Keyword.validate!(opts, [:compression, :server, timeout: @render_timeout])
+    {compression, opts} = Keyword.pop(opts, :compression)
+    NewItem.check_path!(path)
+    Files.check_timeout!(opts[:timeout])
+    args = [path | compression_args!(compression)]
+
+    with {:ok, _} <-
+           Batch.new() |> Batch.call(:movie_maker, "RenderImages", args) |> Batch.run(opts),
+         do: {:ok, :ok}
+  end
+
+  @doc group: "Rendering"
+  @doc """
+  Like `render_images/2`, but returns `:ok` and raises `ExPoser.Error` on
+  failure.
+
+  ## Examples
+
+      ExPoser.MovieMaker.render_images!("C:\\\\renders\\\\shot_0000.jpg", compression: 90)
+      #=> :ok
+  """
+  @spec render_images!(String.t(), keyword()) :: :ok
+  def render_images!(path, opts \\ []), do: path |> render_images(opts) |> Ref.unwrap!()
 
   @doc group: "Settings"
   @doc """
@@ -244,4 +314,11 @@ defmodule ExPoser.MovieMaker do
   # The setting table, for the test that checks its names against Poser's API.
   @spec table() :: %{atom() => {String.t() | nil, String.t(), Settings.kind()}}
   def table, do: @props
+
+  defp compression_args!(nil), do: []
+  defp compression_args!(compression) when is_integer(compression), do: [compression]
+
+  defp compression_args!(compression) do
+    raise ArgumentError, "compression must be an integer, got #{inspect(compression)}"
+  end
 end
