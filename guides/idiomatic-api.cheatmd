@@ -332,6 +332,30 @@ File.write!("shot_01.exr", exr)
 # it or fetch its bytes
 ```
 
+## Render numbered stills
+{: .col-2}
+
+### Idiomatic
+
+```elixir
+alias ExPoser.MovieMaker
+:ok = MovieMaker.set!(%{output_end_frame: 9, auto_make_movie: 0})
+:ok = MovieMaker.render_images!("C:/renders/shot_0000.png")
+# shot_0001.png, shot_0002.png, ...
+```
+
+### ExPoser.Api
+
+```elixir
+alias ExPoser.Api.MovieMakerType
+{:ok, mm} = ExPoser.Api.SceneType.movie_maker(scene)
+{:ok, nil} = MovieMakerType.set_output_end_frame(mm, 9)
+{:ok, nil} = MovieMakerType.set_auto_make_movie(mm, false)
+{:ok, 1} =
+  MovieMakerType.render_images(mm, "C:/renders/shot_0000.png", timeout: :infinity)
+ExPoser.Client.release([mm])
+```
+
 ## Open a scene file
 {: .col-2}
 

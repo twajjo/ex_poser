@@ -340,3 +340,91 @@ ExPoser.Render.files()
 #=> {:error, %ExPoser.Error{kind: :bad_request,
 #=>   message: "the Poser add-on is too old for this call: redeploy it (scripts/deploy_addon.sh) and restart Poser"}}
 ```
+
+## Numbered stills
+
+`ExPoser.MovieMaker.render_images/2` renders a range of frames and writes
+each one as an image file. The range and the other movie settings are atom
+keys, read and set as in `ExPoser.Render`:
+
+```elixir
+before = ExPoser.MovieMaker.get!([:output_start_frame, :output_end_frame, :auto_make_movie])
+
+ExPoser.MovieMaker.set!(%{output_start_frame: 0, output_end_frame: 9, auto_make_movie: 0})
+ExPoser.MovieMaker.render_images("C:\\renders\\shot_0000.png")
+#=> {:ok, :ok}
+
+ExPoser.MovieMaker.set!(before)
+```
+
+This writes `shot_0001.png` to `shot_0010.png`. Frames count from 0 in
+ExPoser and from 1 in the file names, as in Poser's window. The stills have
+the scene's size, `:output_res` in `ExPoser.Render`. In the live tests a PNG
+had a transparent background.
+
+The path is on Poser's machine. To fetch the stills with
+`ExPoser.Render.read_file/2`, write them into the render folder
+(`ExPoser.Render.cache_location/1`).
+
+> #### Turn `:auto_make_movie` off first {: .warning}
+>
+> It was on in the scene we tested. With it on, Poser wrote the stills and
+> then opened the dialog "That does not appear to be a valid movie frame",
+> and the call waited until someone pressed OK.
+
+## From stills to a movie
+
+Rendering the stills and making the movie are separate steps, and ExPoser
+only does the first. Between them, the stills are yours to change: rotate,
+crop, retouch or drop them.
+
+### Look at the camera first
+
+The stills show what the scene's current camera sees. A camera that is
+rolled 90 degrees, for example to fit a standing figure into a wide frame,
+gives stills that lie on their side. The camera can also move during the
+range. ExPoser doesn't check for either, so read the camera's dials at each
+frame before you render:
+
+```elixir
+camera = ExPoser.Scene.current_camera!()
+dials = ["roll", "pitch", "yaw", "dollyX", "dollyY", "dollyZ"]
+views = for frame <- 0..9, do: ExPoser.Camera.get!(camera, dials, frame: frame)
+
+hd(views)["roll"]
+#=> 90.0
+length(Enum.uniq(views))
+#=> 1
+```
+
+One distinct view means that none of these dials changes in the range. With
+more than one, a single rotation may not suit every still. The dial names
+are the Aux Camera's; `ExPoser.Actor.parameters!(camera.actor)` lists any
+camera's dials.
+
+### Change the stills
+
+Any image tool will do. With ffmpeg, a separate program, this turns every
+still 90 degrees counter-clockwise, which puts stills from a camera rolled
++90 degrees upright:
+
+```text
+ffmpeg -start_number 1 -i shot_%04d.png -vf transpose=2 upright_%04d.png
+```
+
+Leave this out if you want the movie as the camera sees it.
+
+### Make the movie
+
+In Poser 14, PoserPython's `MakeMovie` and the `:auto_make_movie` setting
+only opened the dialog above when they were tried. Two ways that worked:
+
+- **In Poser:** choose Animation > Make Movie, set Image Path to the stills
+  without their number (`upright.png`), and click Encode Existing Images.
+- **With ffmpeg:**
+
+  ```text
+  ffmpeg -framerate 30 -start_number 1 -i upright_%04d.png -c:v libx264 -pix_fmt yuv420p movie.mp4
+  ```
+
+  Transparent areas came out black in our test.
