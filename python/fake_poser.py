@@ -438,6 +438,9 @@ class SceneType(fake_render.RenderSettings, fake_documents.Document, fake_imexpo
         self._init_library()
         self._init_movie_maker()
 
+    def Draw(self):
+        pass  # no window to redraw
+
     def Frame(self):
         return self._frame
 

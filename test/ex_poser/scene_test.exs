@@ -119,6 +119,11 @@ defmodule ExPoser.SceneTest do
     assert_no_handles(c)
   end
 
+  test "draw", %{c: c} do
+    assert {:ok, nil} = Scene.draw(server: c)
+    assert Scene.draw!(server: c) == nil
+  end
+
   test "frame, set_frame, num_frames and fps", %{c: c} do
     assert {:ok, 0} = Scene.frame(server: c)
 

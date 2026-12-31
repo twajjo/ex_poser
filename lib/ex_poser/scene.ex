@@ -235,6 +235,33 @@ defmodule ExPoser.Scene do
   @spec current_camera!(keyword()) :: Camera.t()
   def current_camera!(opts \\ []), do: opts |> current_camera() |> Ref.unwrap!()
 
+  @doc group: "View"
+  @doc """
+  Redraws what has changed, so Poser's window shows it. Setting a figure's
+  dials moves the dials in the window but not the figure, until the next
+  redraw. Options: `:server`, `:timeout`.
+
+  ## Examples
+
+      ExPoser.Actor.set(forearm, "yrot", 30.0)
+      ExPoser.Scene.draw()
+      #=> {:ok, nil}
+  """
+  @spec draw(keyword()) :: {:ok, term()} | {:error, Error.t()}
+  def draw(opts \\ []), do: scene_call("Draw", [], opts)
+
+  @doc group: "View"
+  @doc """
+  Like `draw/1`, but returns the result and raises `ExPoser.Error` on failure.
+
+  ## Examples
+
+      ExPoser.Scene.draw!()
+      #=> nil
+  """
+  @spec draw!(keyword()) :: term()
+  def draw!(opts \\ []), do: opts |> draw() |> Ref.unwrap!()
+
   @doc group: "Lookup"
   @doc """
   Finds a figure by internal name (`"figure 1"`) or by display name.
